@@ -71,6 +71,29 @@ async function waitForVariantRecords(serviceWorker, count) {
   return variantRecords(serviceWorker)
 }
 
+async function setReorderVariant(serviceWorker) {
+  await waitForConfiguration(serviceWorker)
+
+  await serviceWorker.evaluate(async (targetWebsites) => {
+    const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+    const google = configuration.local_search.sites.google
+
+    const variant = {
+      id: 'collapse_and_reorder',
+      weight: 1,
+      manipulations: google.manipulations,
+      reorder: { target_websites: targetWebsites }
+    }
+
+    google.variant_assignment = { enabled: true, variants: [variant] }
+
+    await self.rexCorePlugin.updateConfiguration(configuration)
+  }, TARGET_WEBSITES)
+}
+
+const TARGET_WEBSITES = ['example-reviews.com', 'example-guide.com']
+
 const VARIANT_IDS = ['collapse', 'collapse_and_reorder']
 
 const TEST_IDENTIFIER = 'rex-local-search-test'
@@ -179,6 +202,101 @@ test.describe('REX Local Search variants', () => {
     await page.waitForTimeout(2000)
 
     expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
+  test('reorder swaps the card and the target result', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].variant).toBe('collapse_and_reorder')
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const positions = await page.evaluate(() => {
+      const card = document.querySelector('.rex-local-search-collapsed')
+      const target = document.querySelector('[data-rpos="3"]')
+      const pack = document.querySelector('[data-rpos="0"]')
+      const resultAbove = document.querySelector('[data-rpos="2"]')
+
+      return {
+        targetBeforePack: target.nextElementSibling === pack,
+        cardWhereTargetWas: card.parentElement === resultAbove.parentElement.nextElementSibling
+      }
+    })
+
+    expect(positions.targetBeforePack).toBe(true)
+    expect(positions.cardWhereTargetWas).toBe(true)
+  })
+
+  test('reorder swaps even when the target result ranks above the card', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website-full-width.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const positions = await page.evaluate(() => {
+      const card = document.querySelector('.rex-local-search-collapsed')
+      const target = document.querySelector('#rso [data-rpos="0"]')
+      const resultList = document.querySelector('#rso')
+
+      return {
+        targetFirst: resultList.firstElementChild === target,
+        cardSecond: resultList.children[1].contains(card)
+      }
+    })
+
+    expect(positions.targetFirst).toBe(true)
+    expect(positions.cardSecond).toBe(true)
+  })
+
+  test('the host match ignores case and subdomains', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(await page.locator('[data-rpos="3"] a').getAttribute('href')).toBe('https://WWW.Example-Reviews.com/biz/1')
+    expect(records[0].applied).toBe('collapse_and_reorder')
+  })
+
+  test('no target result falls back to collapse only', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].variant).toBe('collapse_and_reorder')
+    expect(records[0].applied).toBe('collapse_fallback')
+
+    const cardBeforePack = await page.evaluate(() => {
+      return document.querySelector('.rex-local-search-collapsed').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    })
+
+    expect(cardBeforePack).toBe(true)
+  })
+
+  test("the collapsed card's link still works after the swap", async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    await expect(page.locator('.rex-local-search-collapsed a')).toHaveAttribute('href', '/search?q=deep+dish+pizza&udm=1')
   })
 
   test('A disabled module leaves the page unchanged.', async ({ page, serviceWorker }) => {

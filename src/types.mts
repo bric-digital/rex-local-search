@@ -40,6 +40,8 @@ export interface REXLocalSearchReorderConfiguration {
   target_websites: string[]
 }
 
+export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback'
+
 export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   reorder?: REXLocalSearchReorderConfiguration,
@@ -177,5 +179,31 @@ export class LocalSearchSite {
 
   collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) { // eslint-disable-line @typescript-eslint/no-unused-vars
     element.style.display = 'none'
+  }
+
+  findTargetResult(targetWebsites:string[]):HTMLElement|null { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return null
+  }
+
+  swapWithTargetResult(targetWebsites:string[]):boolean {
+    const card = document.querySelector<HTMLElement>('.rex-local-search-collapsed')
+
+    if (card === null) {
+      return false
+    }
+
+    const target = this.findTargetResult(targetWebsites)
+
+    if (target === null) {
+      return false
+    }
+
+    const placeholder = document.createElement('div')
+
+    card.before(placeholder)
+    target.replaceWith(card)
+    placeholder.replaceWith(target)
+
+    return true
   }
 }

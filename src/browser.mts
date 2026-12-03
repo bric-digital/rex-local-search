@@ -10,6 +10,7 @@ import {
 import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
 
 import {
+  REXLocalSearchApplied,
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
   REXLocalSearchVariantConfiguration,
@@ -129,7 +130,9 @@ class LocalSearchModule extends REXClientModule {
         }
 
         return site.detectElements(variantConfig).then((packFound) => {
-          return this.recordVariant(identifier, packFound, variant)
+          const applied = this.reorder(site, packFound, variant)
+
+          return this.recordVariant(identifier, packFound, variant, applied)
         })
       })
     })
@@ -185,7 +188,19 @@ class LocalSearchModule extends REXClientModule {
       })
   }
 
-  recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):Promise<void> {
+  reorder(site:LocalSearchSite, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):REXLocalSearchApplied {
+    if (packFound === false || variant === undefined || variant.reorder === undefined) {
+      return 'collapse'
+    }
+
+    if (site.swapWithTargetResult(variant.reorder.target_websites) === true) {
+      return 'collapse_and_reorder'
+    }
+
+    return 'collapse_fallback'
+  }
+
+  recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
     const nowMs = Date.now()
 
     const payload:{[key:string]: string|boolean} = {
@@ -198,7 +213,7 @@ class LocalSearchModule extends REXClientModule {
         payload.variant = variant.id
       }
 
-      payload.applied = 'collapse'
+      payload.applied = applied
     }
 
     const persistMessage:REXPersistentEventMessage = {
