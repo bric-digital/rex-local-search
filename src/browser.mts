@@ -83,6 +83,9 @@ class LocalSearchModule extends REXClientModule {
           }
 
           this.processSite(site, config)
+            .catch((error) => {
+              console.error('[rex-local-search] Could not process the page.', error)
+            })
        }
       }
     })
@@ -171,9 +174,15 @@ class LocalSearchModule extends REXClientModule {
 
     const key = identifier + '|' + normalizeQuery(query)
 
-    return assignVariant(key, variants).then((variantId) => {
-      return variants.find((variant) => variant.id === variantId)
-    })
+    return assignVariant(key, variants)
+      .then((variantId) => {
+        return variants.find((variant) => variant.id === variantId)
+      })
+      .catch((error) => {
+        console.error('[rex-local-search] Could not assign a variant. Using the site manipulations.', error)
+
+        return undefined
+      })
   }
 
   recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):Promise<void> {
