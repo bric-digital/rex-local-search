@@ -25,13 +25,13 @@ class LocalSearchModule extends REXServiceWorkerModule {
         sites: {
           '<site>': {
             variant_assignment: {
-              enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded.',
+              enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded. The variants list defaults to none; with no valid variants the site manipulations apply and nothing is recorded.',
               variants: [{
                 id: 'String. The variant name stored in the local-search-variant record.',
                 weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',
                 manipulations: 'Object keyed by CSS class, in the same form as the site manipulations. Applied in place of the site manipulations.',
                 reorder: {
-                  target_websites: 'Array of domain strings.'
+                  target_websites: 'Array of domain strings, default none. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.'
                 }
               }]
             }

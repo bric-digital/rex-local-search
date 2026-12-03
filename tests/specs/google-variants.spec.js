@@ -165,6 +165,22 @@ test.describe('REX Local Search variants', () => {
     expect(records[1].variant).toBe(records[0].variant)
   })
 
+  test('without an identifier the pack is collapsed and the record has no variant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, '')
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(true)
+    expect(records[0].source).toBe('')
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(records[0].applied).toBe('collapse')
+
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden()
+  })
+
   test('a page without a pack records pack_found false', async ({ page, serviceWorker }) => {
     await setIdentifier(serviceWorker, TEST_IDENTIFIER)
     await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
