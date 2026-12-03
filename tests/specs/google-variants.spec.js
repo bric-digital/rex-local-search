@@ -71,7 +71,7 @@ async function waitForVariantRecords(serviceWorker, count) {
   return variantRecords(serviceWorker)
 }
 
-async function setReorderVariant(serviceWorker) {
+async function setReorderVariant(serviceWorker, targetWebsites = TARGET_WEBSITES) {
   await waitForConfiguration(serviceWorker)
 
   await serviceWorker.evaluate(async (targetWebsites) => {
@@ -89,7 +89,7 @@ async function setReorderVariant(serviceWorker) {
     google.variant_assignment = { enabled: true, variants: [variant] }
 
     await self.rexCorePlugin.updateConfiguration(configuration)
-  }, TARGET_WEBSITES)
+  }, targetWebsites)
 }
 
 const TARGET_WEBSITES = ['example-reviews.com', 'example-guide.com']
@@ -231,7 +231,7 @@ test.describe('REX Local Search variants', () => {
     expect(positions.cardWhereTargetWas).toBe(true)
   })
 
-  test('reorder swaps even when the target result ranks above the card', async ({ page, serviceWorker }) => {
+  test('reorder swaps in the full-width layout', async ({ page, serviceWorker }) => {
     await setIdentifier(serviceWorker, TEST_IDENTIFIER)
     await setReorderVariant(serviceWorker)
 
@@ -256,16 +256,55 @@ test.describe('REX Local Search variants', () => {
     expect(positions.cardSecond).toBe(true)
   })
 
-  test('the host match ignores case and subdomains', async ({ page, serviceWorker }) => {
+  test('reorder swaps even when the target result ranks above the card', async ({ page, serviceWorker }) => {
     await setIdentifier(serviceWorker, TEST_IDENTIFIER)
     await setReorderVariant(serviceWorker)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website-above.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const positions = await page.evaluate(() => {
+      const card = document.querySelector('.rex-local-search-collapsed')
+      const target = document.querySelector('[data-rpos="4"]')
+      const pack = document.querySelector('[data-rpos="0"]')
+      const resultList = document.querySelector('#rso')
+
+      return {
+        cardWhereTargetWas: card.parentElement === resultList.firstElementChild,
+        targetBeforePack: target.nextElementSibling === pack
+      }
+    })
+
+    expect(positions.cardWhereTargetWas).toBe(true)
+    expect(positions.targetBeforePack).toBe(true)
+  })
+
+  test('the host match ignores case and subdomains and skips lookalike hosts', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker, ['Example-Reviews.com'])
 
     await loadResultsPage(page, serviceWorker, 'google-results-target-website.html')
 
     const records = await waitForVariantRecords(serviceWorker, 1)
 
-    expect(await page.locator('[data-rpos="3"] a').getAttribute('href')).toBe('https://WWW.Example-Reviews.com/biz/1')
     expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const positions = await page.evaluate(() => {
+      const target = document.querySelector('[data-rpos="3"]')
+      const lookalike = document.querySelector('[data-rpos="2"]')
+      const pack = document.querySelector('[data-rpos="0"]')
+
+      return {
+        targetBeforePack: target.nextElementSibling === pack,
+        lookalikeBeforePack: lookalike.nextElementSibling === pack
+      }
+    })
+
+    expect(positions.targetBeforePack).toBe(true)
+    expect(positions.lookalikeBeforePack).toBe(false)
   })
 
   test('no target result falls back to collapse only', async ({ page, serviceWorker }) => {
