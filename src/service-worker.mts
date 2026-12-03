@@ -1,6 +1,6 @@
 import check from 'check-types'
 
-import { REXConfiguration } from '@bric/rex-core/common'
+import { REXConfiguration } from '@bric/rex-core/types'
 
 import rexCorePlugin, { REXServiceWorkerModule, registerREXModule } from '@bric/rex-core/service-worker'
 import { REXLocalSearchConfiguration, REXLocalSearchSiteConfiguration } from './types.mjs'

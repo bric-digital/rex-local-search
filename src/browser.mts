@@ -1,4 +1,8 @@
-import { REXConfiguration } from '@bric/rex-core/common'
+import {
+  REXMessageResponse,
+  REXWaitForConfigurationMessage,
+  REXWaitForConfigurationMessageResponse
+} from '@bric/rex-core/types'
 import { REXClientModule, registerREXModule, injectREXSelectors } from '@bric/rex-core/browser'
 
 import { REXLocalSearchConfiguration, REXLocalSearchSiteConfiguration, LocalSearchSite } from './types.mjs'
@@ -25,10 +29,19 @@ class LocalSearchModule extends REXClientModule {
       site.preparePage()
     }
 
-    chrome.runtime.sendMessage({
-      'messageType': 'fetchConfiguration',
-    }).then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-      const configuration = response as REXConfiguration
+    const waitMessage:REXWaitForConfigurationMessage = {
+      messageType: 'waitForConfiguration',
+      timeoutMs: 10000
+    }
+
+    chrome.runtime.sendMessage(waitMessage).then((responses:REXMessageResponse[]) => {
+      const response = responses.find((entry) => entry.messageType === 'waitForConfiguration')
+
+      if (response === undefined || response.outcome !== 'success') {
+        return
+      }
+
+      const configuration = (response as REXWaitForConfigurationMessageResponse).configuration
 
       this.configuration = ((configuration as any)['local_search'] as REXLocalSearchConfiguration) // eslint-disable-line @typescript-eslint/no-explicit-any
 
