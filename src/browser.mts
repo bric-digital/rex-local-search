@@ -3,7 +3,7 @@ import {
   REXWaitForConfigurationMessage,
   REXWaitForConfigurationMessageResponse
 } from '@bric/rex-core/types'
-import { REXClientModule, registerREXModule, injectREXSelectors } from '@bric/rex-core/browser'
+import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
 
 import { REXLocalSearchConfiguration, REXLocalSearchSiteConfiguration, LocalSearchSite } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'

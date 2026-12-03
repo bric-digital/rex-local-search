@@ -1,9 +1,7 @@
-import check from 'check-types'
-
 import { REXConfiguration } from '@bric/rex-core/types'
 
 import rexCorePlugin, { REXServiceWorkerModule, registerREXModule } from '@bric/rex-core/service-worker'
-import { REXLocalSearchConfiguration, REXLocalSearchSiteConfiguration } from './types.mjs'
+import { REXLocalSearchConfiguration } from './types.mjs'
 
 class LocalSearchModule extends REXServiceWorkerModule {
   debug:boolean = false
@@ -57,7 +55,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
     }
   }
 
-  handleMessage(message:any, sender:any, sendResponse:(response:any) => void):boolean { // eslint-disable-line @typescript-eslint/no-explicit-any
+  handleMessage(message:any, sender:any, sendResponse:(response:any) => void):boolean { // eslint-disable-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
     return false
   }
 }
