@@ -20,7 +20,25 @@ class LocalSearchModule extends REXServiceWorkerModule {
   }
 
   configurationDetails():any { // eslint-disable-line @typescript-eslint/no-explicit-any
-    return "TODO"
+    return {
+      local_search: {
+        sites: {
+          '<site>': {
+            variant_assignment: {
+              enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded.',
+              variants: [{
+                id: 'String. The variant name stored in the local-search-variant record.',
+                weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',
+                manipulations: 'Object keyed by CSS class, in the same form as the site manipulations. Applied in place of the site manipulations.',
+                reorder: {
+                  target_websites: 'Array of domain strings.'
+                }
+              }]
+            }
+          }
+        }
+      }
+    }
   }
 
   refreshConfiguration() {

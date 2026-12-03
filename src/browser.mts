@@ -1,12 +1,26 @@
 import {
+  DateString,
+  REXGetIdentifierMessage,
+  REXGetIdentifierMessageResponse,
   REXMessageResponse,
+  REXPersistentEventMessage,
   REXWaitForConfigurationMessage,
   REXWaitForConfigurationMessageResponse
 } from '@bric/rex-core/types'
 import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
 
-import { REXLocalSearchConfiguration, REXLocalSearchSiteConfiguration, LocalSearchSite } from './types.mjs'
+import {
+  REXLocalSearchConfiguration,
+  REXLocalSearchSiteConfiguration,
+  REXLocalSearchVariantConfiguration,
+  LocalSearchSite
+} from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
+import { assignVariant, validVariants } from './variant-assignment.mjs'
+
+export function normalizeQuery(query:string):string {
+  return query.toLowerCase().trim().replace(/\s+/g, ' ')
+}
 
 class LocalSearchModule extends REXClientModule {
   configuration?:REXLocalSearchConfiguration
@@ -68,7 +82,7 @@ class LocalSearchModule extends REXClientModule {
             Object.assign(config, siteConfig)
           }
 
-          site.detectElements(config)
+          this.processSite(site, config)
        }
       }
     })
@@ -86,6 +100,111 @@ class LocalSearchModule extends REXClientModule {
     //     }, 250)
     //   }
     // }).observe(document, {subtree: true, childList: true})
+  }
+
+  processSite(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<void> {
+    const assignment = config.variant_assignment
+
+    if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
+      return site.detectElements(config).then(() => {})
+    }
+
+    if (validVariants(assignment.variants) === false) {
+      console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
+
+      return site.detectElements(config).then(() => {})
+    }
+
+    const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
+
+    return this.fetchIdentifier().then((identifier) => {
+      return this.chooseVariant(identifier, variants).then((variant) => {
+        const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
+
+        if (variant !== undefined) {
+          variantConfig.manipulations = variant.manipulations
+        }
+
+        return site.detectElements(variantConfig).then((packFound) => {
+          return this.recordVariant(identifier, packFound, variant)
+        })
+      })
+    })
+  }
+
+  fetchIdentifier():Promise<string> {
+    const identifierMessage:REXGetIdentifierMessage = {
+      messageType: 'getIdentifier'
+    }
+
+    return chrome.runtime.sendMessage(identifierMessage)
+      .then((responses:REXMessageResponse[]) => {
+        const response = responses.find((entry) => entry.messageType === 'getIdentifier')
+
+        if (response === undefined || response.outcome !== 'success') {
+          return ''
+        }
+
+        const identifier = (response as REXGetIdentifierMessageResponse).identifier
+
+        if (identifier === undefined || identifier === null) {
+          return ''
+        }
+
+        return identifier
+      })
+      .catch((error) => {
+        console.error('[rex-local-search] Could not read the identifier:', error)
+
+        return ''
+      })
+  }
+
+  chooseVariant(identifier:string, variants:REXLocalSearchVariantConfiguration[]):Promise<REXLocalSearchVariantConfiguration|undefined> {
+    if (identifier === '') {
+      console.warn('[rex-local-search] No identifier, so no variant is assigned. Using the site manipulations.')
+
+      return Promise.resolve(undefined)
+    }
+
+    const query = new URL(window.location.href).searchParams.get('q') ?? ''
+
+    const key = identifier + '|' + normalizeQuery(query)
+
+    return assignVariant(key, variants).then((variantId) => {
+      return variants.find((variant) => variant.id === variantId)
+    })
+  }
+
+  recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):Promise<void> {
+    const nowMs = Date.now()
+
+    const payload:{[key:string]: string|boolean} = {
+      url: window.location.href,
+      pack_found: packFound
+    }
+
+    if (packFound === true) {
+      if (variant !== undefined) {
+        payload.variant = variant.id
+      }
+
+      payload.applied = 'collapse'
+    }
+
+    const persistMessage:REXPersistentEventMessage = {
+      messageType: 'persistEvent',
+      name: 'local-search-variant',
+      source: identifier,
+      when: new DateString(new Date(nowMs)),
+      payload: payload
+    }
+
+    return chrome.runtime.sendMessage(persistMessage)
+      .then(() => {})
+      .catch((error) => {
+        console.error('[rex-local-search] Could not send the variant record:', error)
+      })
   }
 }
 

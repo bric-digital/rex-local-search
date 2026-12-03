@@ -1,3 +1,5 @@
+import { REXWeightedVariant } from './variant-assignment.mjs'
+
 // "local_search": {
 //   "enabled": true,
 //   "debug": true,
@@ -34,6 +36,20 @@ export interface REXLocalSearchSiteManipulationConfiguration {
   preview?:string
 }
 
+export interface REXLocalSearchReorderConfiguration {
+  target_websites: string[]
+}
+
+export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
+  manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
+  reorder?: REXLocalSearchReorderConfiguration,
+}
+
+export interface REXLocalSearchVariantAssignmentConfiguration {
+  enabled?: boolean,
+  variants?: REXLocalSearchVariantConfiguration[],
+}
+
 export interface REXLocalSearchSiteStyleConfiguration {
   [cssClass:string]: string;
 }
@@ -43,6 +59,7 @@ export interface REXLocalSearchSiteConfiguration {
   initial_obscure?: boolean,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
+  variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
 }
 
 export interface REXLocalSearchConfiguration {
@@ -76,11 +93,11 @@ export class LocalSearchSite {
     return false
   }
 
-  detectElements(config:REXLocalSearchSiteConfiguration|undefined) {
+  detectElements(config:REXLocalSearchSiteConfiguration|undefined):Promise<boolean> {
     if (this.onLocalSite() === false) {
       // Undo any obscuring or other pre-manipulation
 
-      return
+      return Promise.resolve(false)
     }
 
     if (config !== undefined) {
@@ -98,14 +115,20 @@ export class LocalSearchSite {
         }
       }
 
-      this.detectLocalWidgets().then(() => {
+      return this.detectLocalWidgets().then(() => {
         console.log(`[rex-local-search] Widgets detected.`)
 
-        this.applyManipulations(config).then(() => {
+        const packFound = document.querySelector('.rex-local-search-widget') !== null
+
+        return this.applyManipulations(config).then(() => {
           console.log(`[rex-local-search] Manipulations applied.`)
+
+          return packFound
         })
       })
     }
+
+    return Promise.resolve(false)
   }
 
   preparePage() {
