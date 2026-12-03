@@ -12,13 +12,13 @@ test.describe('REX Local Search', () => {
               self.rexCorePlugin.handleMessage({
                 'messageType': 'setIdentifier',
                 'identifier': 'i-am-rex'
-              }, this, (response:any) => {
-                testResolve('i-am-rex')
+              }, this, (responses:any) => {
+                testResolve(responses[0]?.outcome)
               })
             })
           })
           .then((workerResponse) => {
-            expect(workerResponse).toEqual('i-am-rex')
+            expect(workerResponse).toEqual('success')
 
             resolve()
           })
