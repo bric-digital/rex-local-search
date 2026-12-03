@@ -50,7 +50,7 @@ class LocalSearchModule extends REXClientModule {
         console.log(this.configuration)
       }
 
-      if (this.configuration !== undefined) {
+      if (this.configuration !== undefined && this.configuration.enabled === true) {
         const defaultConfig = this.configuration.sites['default']
 
         for (const site of this.sites) {
