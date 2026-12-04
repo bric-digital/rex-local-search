@@ -113,6 +113,12 @@ class LocalSearchModule extends REXClientModule {
       return site.detectElements(config).then(() => {})
     }
 
+    if (validVariants(assignment.variants) === false && assignment.record_only === true) {
+      console.error('[rex-local-search] variant_assignment.variants is not valid. Recording nothing.')
+
+      return Promise.resolve()
+    }
+
     if (validVariants(assignment.variants) === false) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
 
@@ -123,6 +129,12 @@ class LocalSearchModule extends REXClientModule {
 
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
+        if (assignment.record_only === true) {
+          return site.detectPack(config).then((packFound) => {
+            return this.recordVariant(identifier, packFound, variant, 'none')
+          })
+        }
+
         const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
 
         if (variant !== undefined) {

@@ -31,6 +31,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
             },
             variant_assignment: {
               enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded. The variants list defaults to none; with no valid variants the site manipulations apply and nothing is recorded.',
+              record_only: 'Boolean, default false. Applies when enabled is true. True assigns and records the variant as usual but leaves the page unchanged: no styles, manipulations or reorder, and the record has applied set to none. With no valid variants nothing is recorded.',
               variants: [{
                 id: 'String. The variant name stored in the local-search-variant record.',
                 weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',

@@ -40,7 +40,7 @@ export interface REXLocalSearchReorderConfiguration {
   target_websites: string[]
 }
 
-export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback'
+export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'none'
 
 export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
@@ -49,6 +49,7 @@ export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
 
 export interface REXLocalSearchVariantAssignmentConfiguration {
   enabled?: boolean,
+  record_only?: boolean,
   variants?: REXLocalSearchVariantConfiguration[],
 }
 
@@ -124,11 +125,7 @@ export class LocalSearchSite {
         }
       }
 
-      return this.detectLocalWidgets(config).then(() => {
-        console.log(`[rex-local-search] Widgets detected.`)
-
-        const packFound = document.querySelector('.rex-local-search-widget') !== null
-
+      return this.detectPack(config).then((packFound) => {
         return this.applyManipulations(config).then(() => {
           console.log(`[rex-local-search] Manipulations applied.`)
 
@@ -138,6 +135,14 @@ export class LocalSearchSite {
     }
 
     return Promise.resolve(false)
+  }
+
+  detectPack(config:REXLocalSearchSiteConfiguration):Promise<boolean> {
+    return this.detectLocalWidgets(config).then(() => {
+      console.log(`[rex-local-search] Widgets detected.`)
+
+      return document.querySelector('.rex-local-search-widget') !== null
+    })
   }
 
   preparePage() {

@@ -66,6 +66,10 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 `reorder.target_websites` lists domains. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.
 
+### Record only
+
+`variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
+
 ### Record
 
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
@@ -77,5 +81,6 @@ Each results page produces one `local-search-variant` record, with the participa
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.
   - `collapse_and_reorder`: the card was collapsed and swapped with a target website result.
   - `collapse_fallback`: the variant asks for a reorder, but no result matched a target website, so the card was only collapsed.
+  - `none`: `record_only` is true, so the page was not changed.
 
 Without a participant identifier no variant is assigned, a warning is logged, the site `manipulations` apply, and the record has `source` set to an empty string.
