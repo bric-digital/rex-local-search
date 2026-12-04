@@ -1,4 +1,10 @@
-import { LocalSearchSite, REXLocalSearchSiteManipulationConfiguration } from '../types.mjs'
+import { LocalSearchSite, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration } from '../types.mjs'
+
+const DEFAULT_PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
+
+const DEFAULT_PACK_ROWS_SELECTOR = '[data-record-click-time]'
+
+const DEFAULT_RESULTS_SELECTOR = '[data-rpos]'
 
 const DEFAULT_TITLE = 'Local results for {{query}}'
 
@@ -91,9 +97,13 @@ export class GoogleLocalSite extends LocalSearchSite {
 
   }
 
-  detectLocalWidgets():Promise<void> {
+  detectLocalWidgets(config:REXLocalSearchSiteConfiguration):Promise<void> {
     return new Promise((resolve) => {
       console.log('[rex-local-search:google] Detecting local search widgets...')
+
+      const packSelector = config.selectors?.pack ?? DEFAULT_PACK_SELECTOR
+      const packRowsSelector = config.selectors?.pack_rows ?? DEFAULT_PACK_ROWS_SELECTOR
+      const resultsSelector = config.selectors?.results ?? DEFAULT_RESULTS_SELECTOR
 
       // 0. Find rex-navigation
 
@@ -111,7 +121,7 @@ export class GoogleLocalSite extends LocalSearchSite {
 
       // 1. Find rex-local-search-widget
 
-      for (const element of document.querySelectorAll('div[aria-label*=" Location results for "]')) {
+      for (const element of document.querySelectorAll(packSelector)) {
         let hveidCount = 2
 
         let containerElement:HTMLElement|null = (element as HTMLElement)
@@ -143,7 +153,7 @@ export class GoogleLocalSite extends LocalSearchSite {
             let containerElement:HTMLElement|null = (element as HTMLElement)
 
             while (containerElement !== null && containerElement.tagName.toLowerCase() !== 'body') {
-              if (containerElement.getAttribute('data-rpos') !== null) {
+              if (containerElement.matches(resultsSelector)) {
                   containerElement.classList.add('rex-local-search-widget')
                   widgetsFound += 1
 
@@ -177,12 +187,12 @@ export class GoogleLocalSite extends LocalSearchSite {
 
         console.log('[rex-local-search:google] Detecting local search widget rows...')
 
-        for (const rowElement of widgetElement.querySelectorAll('[data-record-click-time]')) {
+        for (const rowElement of widgetElement.querySelectorAll(packRowsSelector)) {
           rowElement.classList.add('rex-local-search-widget-row')
         }
       }
 
-      for (const resultRowElement of document.querySelectorAll('[data-rpos]')) {
+      for (const resultRowElement of document.querySelectorAll(resultsSelector)) {
         if (resultRowElement.classList.contains('rex-local-search-widget') === false) {
           resultRowElement.classList.add('rex-local-search-result')
         }

@@ -56,9 +56,16 @@ export interface REXLocalSearchSiteStyleConfiguration {
   [cssClass:string]: string;
 }
 
+export interface REXLocalSearchSiteSelectorConfiguration {
+  pack?: string,
+  pack_rows?: string,
+  results?: string,
+}
+
 export interface REXLocalSearchSiteConfiguration {
   id: string,
   initial_obscure?: boolean,
+  selectors?: REXLocalSearchSiteSelectorConfiguration,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
@@ -117,7 +124,7 @@ export class LocalSearchSite {
         }
       }
 
-      return this.detectLocalWidgets().then(() => {
+      return this.detectLocalWidgets(config).then(() => {
         console.log(`[rex-local-search] Widgets detected.`)
 
         const packFound = document.querySelector('.rex-local-search-widget') !== null
@@ -137,7 +144,7 @@ export class LocalSearchSite {
     throw new Error('Implement preparePage in subclasses.')
   }
 
-  detectLocalWidgets():Promise<void> {
+  detectLocalWidgets(config:REXLocalSearchSiteConfiguration):Promise<void> { // eslint-disable-line @typescript-eslint/no-unused-vars
     return new Promise((resolve) => {
       resolve()
     })

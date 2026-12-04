@@ -2,6 +2,24 @@
 
 Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
 
+## Selectors
+
+Each site finds the local pack and the results with CSS selectors it carries as defaults. A site's `selectors` replaces any of them, so a change in the search engine's markup is fixed in configuration rather than in a new extension release.
+
+```json
+"sites": {
+  "google": {
+    "selectors": {
+      "pack": "div[aria-label*=\" Location results for \"]",
+      "pack_rows": "[data-record-click-time]",
+      "results": "[data-rpos]"
+    }
+  }
+}
+```
+
+The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.
