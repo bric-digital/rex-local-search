@@ -354,6 +354,68 @@ test.describe('REX Local Search variants', () => {
     expect(cardBeforePack).toBe(true)
   })
 
+  test('a result whose link goes through a redirect is found by its displayed address', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker, ['example-reviews.com'])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-redirect-links.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const targetBeforePack = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="3"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    })
+
+    expect(targetBeforePack).toBe(true)
+  })
+
+  test('a displayed address with more than one path step is found', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker, ['example-guide.com'])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-redirect-links.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const targetBeforePack = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="4"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    })
+
+    expect(targetBeforePack).toBe(true)
+  })
+
+  test('a result with no displayed address is found by its link', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker, ['example-reviews.com'])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website-no-cite.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_and_reorder')
+
+    const targetBeforePack = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="3"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    })
+
+    expect(targetBeforePack).toBe(true)
+  })
+
+  test('a target website inside the local pack is not a target result', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker, ['example-reviews.com'])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website-in-pack.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].applied).toBe('collapse_fallback')
+  })
+
   test("the collapsed card's link still works after the swap", async ({ page, serviceWorker }) => {
     await setIdentifier(serviceWorker, TEST_IDENTIFIER)
     await setReorderVariant(serviceWorker)

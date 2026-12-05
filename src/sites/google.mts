@@ -76,6 +76,30 @@ function linkHost(result:HTMLElement):string|null {
   }
 }
 
+function citedHost(cite:HTMLElement):string|null {
+  const address = (cite.textContent ?? '').split('›')[0].trim().split(' ')[0]
+
+  if (address === '') {
+    return null
+  }
+
+  try {
+    return new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`).hostname
+  } catch {
+    return null
+  }
+}
+
+function resultHost(result:HTMLElement):string|null {
+  const cite = result.querySelector('cite')
+
+  if (cite === null) {
+    return linkHost(result)
+  }
+
+  return citedHost(cite)
+}
+
 export class GoogleLocalSite extends LocalSearchSite {
   name():string {
     return 'Google'
@@ -316,7 +340,11 @@ export class GoogleLocalSite extends LocalSearchSite {
         continue
       }
 
-      const host = linkHost(result)
+      if (result.closest('.rex-local-search-widget') !== null) {
+        continue
+      }
+
+      const host = resultHost(result)
 
       if (host !== null && hostMatches(host, targetWebsites) === true) {
         return result
