@@ -6,6 +6,8 @@ const DEFAULT_PACK_ROWS_SELECTOR = '[data-record-click-time]'
 
 const DEFAULT_RESULTS_SELECTOR = '[data-rpos]'
 
+const DEFAULT_LOCATION_LINE_SELECTOR = '[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *)'
+
 const DEFAULT_TITLE = 'Local results for {{query}}'
 
 const PREVIEW_MIN_WIDTH = 48
@@ -128,6 +130,7 @@ export class GoogleLocalSite extends LocalSearchSite {
       const packSelector = config.selectors?.pack ?? DEFAULT_PACK_SELECTOR
       const packRowsSelector = config.selectors?.pack_rows ?? DEFAULT_PACK_ROWS_SELECTOR
       const resultsSelector = config.selectors?.results ?? DEFAULT_RESULTS_SELECTOR
+      const locationLineSelector = config.selectors?.location_line ?? DEFAULT_LOCATION_LINE_SELECTOR
 
       // 0. Find rex-navigation
 
@@ -192,6 +195,7 @@ export class GoogleLocalSite extends LocalSearchSite {
 
       if (widgetsFound > 0) {
         this.detectFilterChips()
+        this.detectLocationLine(locationLineSelector)
       }
 
       for (const widgetElement of document.querySelectorAll('.rex-local-search-widget')) {
@@ -230,6 +234,12 @@ export class GoogleLocalSite extends LocalSearchSite {
     const chip = document.querySelector('[role="listitem"] > a[aria-label^="Add "], [role="listitem"] > a[aria-label^="Remove "]')
 
     chip?.closest('[role="list"]')?.classList.add('rex-local-search-filters')
+  }
+
+  detectLocationLine(selector:string) {
+    for (const element of document.querySelectorAll(selector)) {
+      element.classList.add('rex-local-search-location-line')
+    }
   }
 
   collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) {
@@ -331,7 +341,53 @@ export class GoogleLocalSite extends LocalSearchSite {
       }
     }
 
-    super.collapseElement(element, manipulation)
+    const container = element.parentElement
+
+    element.remove()
+
+    if (container !== null) {
+      this.removeEmptyContainers(container)
+    }
+  }
+
+  removeEmptyContainers(container:HTMLElement) {
+    let emptyContainer:HTMLElement|null = null
+    let candidate:HTMLElement|null = container
+
+    while (candidate !== null && candidate !== document.body && this.showsMoreThanLocationLine(candidate) === false) {
+      emptyContainer = candidate
+      candidate = candidate.parentElement
+    }
+
+    emptyContainer?.remove()
+  }
+
+  showsMoreThanLocationLine(element:HTMLElement):boolean {
+    for (const media of element.querySelectorAll('img, svg, video, canvas, iframe')) {
+      if (this.isShownOutsideLocationLine(media)) {
+        return true
+      }
+    }
+
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const parent = node.parentElement
+
+      if (parent !== null && (node.nodeValue ?? '').trim() !== '' && this.isShownOutsideLocationLine(parent)) {
+        return true
+      }
+    }
+
+    return false
+  }
+
+  isShownOutsideLocationLine(element:Element):boolean {
+    if (element.closest('.rex-local-search-location-line') !== null) {
+      return false
+    }
+
+    return element.getClientRects().length > 0
   }
 
   findTargetResult(targetWebsites:string[]):HTMLElement|null {

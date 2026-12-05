@@ -27,7 +27,8 @@ class LocalSearchModule extends REXServiceWorkerModule {
             selectors: {
               pack: 'CSS selector string. Finds the local pack. Google default: div[aria-label*=" Location results for "].',
               pack_rows: 'CSS selector string. Finds the places inside the local pack. Google default: [data-record-click-time].',
-              results: 'CSS selector string. Finds the result blocks; every match that is not the local pack counts as a result. When the pack selector finds nothing, the match that contains a "Local Results" heading is the local pack. Google default: [data-rpos].'
+              results: 'CSS selector string. Finds the result blocks; every match that is not the local pack counts as a result. When the pack selector finds nothing, the match that contains a "Local Results" heading is the local pack. Google default: [data-rpos].',
+              location_line: 'CSS selector string. Finds the line that shows the searcher\'s location above the local pack. After collapsing, a container of the pack left with nothing visible but this line is removed. Google default: [data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *).'
             },
             variant_assignment: {
               enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded. The variants list defaults to none; with no valid variants the site manipulations apply and nothing is recorded.',

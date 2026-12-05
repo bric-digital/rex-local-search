@@ -12,13 +12,16 @@ Each site finds the local pack and the results with CSS selectors it carries as 
     "selectors": {
       "pack": "div[aria-label*=\" Location results for \"]",
       "pack_rows": "[data-record-click-time]",
-      "results": "[data-rpos]"
+      "results": "[data-rpos]",
+      "location_line": "[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role=\"contentinfo\"], [role=\"contentinfo\"] *)"
     }
   }
 }
 ```
 
-The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack.
+The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack. `location_line` finds the line that shows the searcher's location above the pack, and not the one in the page footer.
+
+Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
 
 ## Query variants
 

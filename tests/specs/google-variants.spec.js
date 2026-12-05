@@ -247,16 +247,15 @@ test.describe('REX Local Search variants', () => {
     const positions = await page.evaluate(() => {
       const card = document.querySelector('.rex-local-search-collapsed')
       const target = document.querySelector('[data-rpos="3"]')
-      const pack = document.querySelector('[data-rpos="0"]')
       const resultAbove = document.querySelector('[data-rpos="2"]')
 
       return {
-        targetBeforePack: target.nextElementSibling === pack,
+        targetWherePackWas: target.parentElement.id === 'local-pack-wrapper',
         cardWhereTargetWas: card.parentElement === resultAbove.parentElement.nextElementSibling
       }
     })
 
-    expect(positions.targetBeforePack).toBe(true)
+    expect(positions.targetWherePackWas).toBe(true)
     expect(positions.cardWhereTargetWas).toBe(true)
   })
 
@@ -298,17 +297,16 @@ test.describe('REX Local Search variants', () => {
     const positions = await page.evaluate(() => {
       const card = document.querySelector('.rex-local-search-collapsed')
       const target = document.querySelector('[data-rpos="4"]')
-      const pack = document.querySelector('[data-rpos="0"]')
       const resultList = document.querySelector('#rso')
 
       return {
         cardWhereTargetWas: card.parentElement === resultList.firstElementChild,
-        targetBeforePack: target.nextElementSibling === pack
+        targetWherePackWas: target.parentElement.id === 'local-pack-wrapper'
       }
     })
 
     expect(positions.cardWhereTargetWas).toBe(true)
-    expect(positions.targetBeforePack).toBe(true)
+    expect(positions.targetWherePackWas).toBe(true)
   })
 
   test('the host match ignores case and subdomains and skips lookalike hosts', async ({ page, serviceWorker }) => {
@@ -324,16 +322,15 @@ test.describe('REX Local Search variants', () => {
     const positions = await page.evaluate(() => {
       const target = document.querySelector('[data-rpos="3"]')
       const lookalike = document.querySelector('[data-rpos="2"]')
-      const pack = document.querySelector('[data-rpos="0"]')
 
       return {
-        targetBeforePack: target.nextElementSibling === pack,
-        lookalikeBeforePack: lookalike.nextElementSibling === pack
+        targetWherePackWas: target.parentElement.id === 'local-pack-wrapper',
+        lookalikeWherePackWas: lookalike.parentElement.id === 'local-pack-wrapper'
       }
     })
 
-    expect(positions.targetBeforePack).toBe(true)
-    expect(positions.lookalikeBeforePack).toBe(false)
+    expect(positions.targetWherePackWas).toBe(true)
+    expect(positions.lookalikeWherePackWas).toBe(false)
   })
 
   test('no target result falls back to collapse only', async ({ page, serviceWorker }) => {
@@ -347,11 +344,11 @@ test.describe('REX Local Search variants', () => {
     expect(records[0].variant).toBe('collapse_and_reorder')
     expect(records[0].applied).toBe('collapse_fallback')
 
-    const cardBeforePack = await page.evaluate(() => {
-      return document.querySelector('.rex-local-search-collapsed').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    const cardWherePackWas = await page.evaluate(() => {
+      return document.querySelector('.rex-local-search-collapsed').parentElement.id === 'local-pack-wrapper'
     })
 
-    expect(cardBeforePack).toBe(true)
+    expect(cardWherePackWas).toBe(true)
   })
 
   test('a result whose link goes through a redirect is found by its displayed address', async ({ page, serviceWorker }) => {
@@ -364,11 +361,11 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].applied).toBe('collapse_and_reorder')
 
-    const targetBeforePack = await page.evaluate(() => {
-      return document.querySelector('[data-rpos="3"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    const targetWherePackWas = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="3"]').parentElement.id === 'local-pack-wrapper'
     })
 
-    expect(targetBeforePack).toBe(true)
+    expect(targetWherePackWas).toBe(true)
   })
 
   test('a displayed address with more than one path step is found', async ({ page, serviceWorker }) => {
@@ -381,11 +378,11 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].applied).toBe('collapse_and_reorder')
 
-    const targetBeforePack = await page.evaluate(() => {
-      return document.querySelector('[data-rpos="4"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    const targetWherePackWas = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="4"]').parentElement.id === 'local-pack-wrapper'
     })
 
-    expect(targetBeforePack).toBe(true)
+    expect(targetWherePackWas).toBe(true)
   })
 
   test('a result with no displayed address is found by its link', async ({ page, serviceWorker }) => {
@@ -398,11 +395,11 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].applied).toBe('collapse_and_reorder')
 
-    const targetBeforePack = await page.evaluate(() => {
-      return document.querySelector('[data-rpos="3"]').nextElementSibling === document.querySelector('[data-rpos="0"]')
+    const targetWherePackWas = await page.evaluate(() => {
+      return document.querySelector('[data-rpos="3"]').parentElement.id === 'local-pack-wrapper'
     })
 
-    expect(targetBeforePack).toBe(true)
+    expect(targetWherePackWas).toBe(true)
   })
 
   test('a target website inside the local pack is not a target result', async ({ page, serviceWorker }) => {
@@ -443,6 +440,17 @@ test.describe('REX Local Search variants', () => {
 
     expect(await visiblePage(page)).toEqual(pageWithModuleOff)
     await expect(page.locator('[data-rpos="0"]')).toBeVisible()
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
+  })
+
+  test('record-only leaves the pack and its container as they are', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS, true)
+    await loadResultsPage(page, serviceWorker, 'google-results-pack-with-location-line.html', 'pizza near me')
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await expect(page.locator('#pack-widget')).toBeVisible()
+    await expect(page.locator('#location-line')).toBeVisible()
     await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
   })
 

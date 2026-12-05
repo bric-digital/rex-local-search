@@ -10,6 +10,10 @@ const staticDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../sc
 
 const CONFIGURED_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8A/wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
 
+const PACK_MAP_SOURCE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAA/wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
+
+const PLACE_PHOTO_SOURCE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP//AAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
+
 // The page script reads the configuration once, so a search loaded before
 // rex-core has stored it is never processed.
 async function waitForConfiguration(serviceWorker) {
@@ -56,11 +60,11 @@ test.describe('REX Local Search', () => {
 
     const localPack = page.locator('[data-rpos="0"]')
 
-    await expect(localPack).toBeHidden({ timeout: 15000 })
+    await expect(localPack).toHaveCount(0, { timeout: 15000 })
 
-    const blockBeforePack = await localPack.evaluate((pack) => pack.previousElementSibling?.querySelector('[data-rpos]')?.getAttribute('data-rpos'))
+    const copiedBlock = await page.locator('#local-pack-wrapper').evaluate((wrapper) => wrapper.querySelector('.rex-local-search-collapsed [data-rpos]')?.getAttribute('data-rpos'))
 
-    expect(blockBeforePack).toBe('2')
+    expect(copiedBlock).toBe('2')
     await expect(page.locator('[data-rpos="1"]')).toHaveCount(1)
   })
 
@@ -87,7 +91,7 @@ test.describe('REX Local Search', () => {
 
       await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
 
-      const mapSource = await page.locator('img[alt="Map"]').getAttribute('src')
+      const mapSource = PACK_MAP_SOURCE
       const copy = page.locator(layout.copySelector)
 
       await expect(copy.locator('img[alt="Thumbnail"]')).toHaveAttribute('src', mapSource)
@@ -200,7 +204,7 @@ test.describe('REX Local Search', () => {
 
     await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
 
-    const mapSource = await page.locator('img[alt="Map"]').getAttribute('src')
+    const mapSource = PACK_MAP_SOURCE
     const copy = page.locator('#rso > :first-child')
 
     await expect(copy.locator('img[alt="Site icon"]')).toHaveAttribute('src', /^data:image\/svg\+xml/)
@@ -216,7 +220,7 @@ test.describe('REX Local Search', () => {
 
     await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
 
-    const placePhoto = await page.locator('img[alt="Place photo"]').getAttribute('src')
+    const placePhoto = PLACE_PHOTO_SOURCE
 
     await expect(page.locator('#rso > :first-child img[alt="Thumbnail"]')).toHaveAttribute('src', placePhoto)
   })
@@ -246,10 +250,48 @@ test.describe('REX Local Search', () => {
 
     await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
 
-    const mapSource = await page.locator('img[alt="Map"]').getAttribute('src')
+    const mapSource = PACK_MAP_SOURCE
     const copy = page.locator('#rso > :first-child')
 
     await expect(copy.locator(`img[src="${mapSource}"]`)).toBeVisible()
     await expect(page.locator('#rso > :nth-child(2) img')).toHaveCount(1)
+  })
+
+  test('After collapsing, the only link to the local results is in the copy.', async ({ page, serviceWorker }) => {
+    await loadResultsPage(page, serviceWorker, 'google-results-pack-with-location-line.html', 'pizza near me')
+
+    await expect(page.locator('.rex-local-search-collapsed')).toBeVisible({ timeout: 15000 })
+
+    const localLinks = await page.evaluate(() => {
+      const links = [...document.querySelectorAll('a[href*="udm=local"]')]
+
+      return {
+        total: links.length,
+        outsideCopy: links.filter((link) => link.closest('.rex-local-search-collapsed') === null).length
+      }
+    })
+
+    expect(localLinks.total).toBeGreaterThan(0)
+    expect(localLinks.outsideCopy).toBe(0)
+  })
+
+  test('A pack container left with only the location line is removed after collapsing.', async ({ page, serviceWorker }) => {
+    await loadResultsPage(page, serviceWorker, 'google-results-pack-with-location-line.html', 'pizza near me')
+
+    await expect(page.locator('.rex-local-search-collapsed')).toBeVisible({ timeout: 15000 })
+    await expect(page.locator('#pack-container')).toHaveCount(0)
+    await expect(page.locator('#location-line')).toHaveCount(0)
+    await expect(page.locator('#rso [data-rpos="1"]')).toBeVisible()
+    await expect(page.locator('#footer-location')).toBeVisible()
+    await expect(page.locator('#footer-location')).not.toHaveClass(/rex-local-search-location-line/)
+  })
+
+  test('Ads that share the pack container stay visible after collapsing.', async ({ page, serviceWorker }) => {
+    await loadResultsPage(page, serviceWorker, 'google-results-pack-with-ads.html', 'plumbers near me')
+
+    await expect(page.locator('.rex-local-search-collapsed')).toBeVisible({ timeout: 15000 })
+    await expect(page.locator('#pack-widget')).toHaveCount(0)
+    await expect(page.locator('#sponsored-listings')).toBeVisible()
+    await expect(page.locator('#location-line')).toBeVisible()
   })
 })

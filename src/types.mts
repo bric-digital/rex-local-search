@@ -61,6 +61,7 @@ export interface REXLocalSearchSiteSelectorConfiguration {
   pack?: string,
   pack_rows?: string,
   results?: string,
+  location_line?: string,
 }
 
 export interface REXLocalSearchSiteConfiguration {
