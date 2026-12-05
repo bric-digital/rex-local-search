@@ -75,6 +75,8 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 ### Record
 
+The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged and produce no record.
+
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
 - `url`: the results page address.

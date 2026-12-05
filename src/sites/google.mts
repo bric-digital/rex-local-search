@@ -8,6 +8,10 @@ const DEFAULT_RESULTS_SELECTOR = '[data-rpos]'
 
 const DEFAULT_LOCATION_LINE_SELECTOR = '[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *)'
 
+const WEB_RESULTS_HOSTS = ['www.google.com', 'google.com']
+
+const WEB_FILTER = '14'
+
 const DEFAULT_TITLE = 'Local results for {{query}}'
 
 const PREVIEW_MIN_WIDTH = 48
@@ -112,11 +116,23 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   onLocalSite():boolean {
-    if (window.top !== null && window.top.location.href.includes('google.com/search')) {
-      return true
+    if (window.top === null) {
+      return false
     }
 
-    return false
+    const url = new URL(window.top.location.href)
+
+    if (WEB_RESULTS_HOSTS.includes(url.hostname) === false || url.pathname !== '/search') {
+      return false
+    }
+
+    if (url.searchParams.has('q') === false || url.searchParams.has('tbm') === true) {
+      return false
+    }
+
+    const filter = url.searchParams.get('udm')
+
+    return filter === null || filter === WEB_FILTER
   }
 
   preparePage() {

@@ -29,6 +29,14 @@ async function loadResultsPage(page, serviceWorker, fileName, query = 'pizza') {
   await page.goto(`https://www.google.com/search?q=${encodeURIComponent(query)}`)
 }
 
+async function loadPackPageAt(page, serviceWorker, url) {
+  await waitForConfiguration(serviceWorker)
+
+  await page.route('https://www.google.com/**', (route) => route.fulfill({ path: path.join(staticDir, 'google-results-people-also-ask-first.html') }))
+
+  await page.goto(url)
+}
+
 async function setVariantAssignment(serviceWorker, enabled, variantIds, recordOnly = false) {
   await waitForConfiguration(serviceWorker)
 
@@ -526,4 +534,43 @@ test.describe('REX Local Search variants', () => {
     await expect(page.locator('[data-rpos="0"]')).toBeVisible()
     await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
   })
+  const WEB_RESULTS_PAGES = [
+    'https://www.google.com/search?q=pizza+near+me',
+    'https://www.google.com/search?q=pizza+near+me&udm=14'
+  ]
+
+  for (const url of WEB_RESULTS_PAGES) {
+    test(`a web results page is recorded: ${url}`, async ({ page, serviceWorker }) => {
+      await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+      await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+      await loadPackPageAt(page, serviceWorker, url)
+
+      const records = await waitForVariantRecords(serviceWorker, 1)
+
+      expect(records[0].pack_found).toBe(true)
+    })
+  }
+
+  const OTHER_GOOGLE_PAGES = [
+    'https://www.google.com/search?q=pizza+near+me&udm=local',
+    'https://www.google.com/search?q=pizza&udm=2',
+    'https://www.google.com/search?q=pizza&tbm=isch',
+    'https://www.google.com/sorry/index?continue=https://www.google.com/search%3Fq%3Dpizza'
+  ]
+
+  for (const url of OTHER_GOOGLE_PAGES) {
+    test(`a page that is not web results is left alone and not recorded: ${url}`, async ({ page, serviceWorker }) => {
+      await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+      await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+      await loadPackPageAt(page, serviceWorker, url)
+
+      await page.waitForTimeout(2000)
+
+      expect(await variantRecords(serviceWorker)).toHaveLength(0)
+      await expect(page.locator('[data-rpos="0"]')).toBeVisible()
+      await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
+    })
+  }
 })
