@@ -75,7 +75,7 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 ### Record
 
-The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged and produce no record.
+The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged apart from the done marker and produce no record.
 
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
@@ -89,3 +89,9 @@ Each results page produces one `local-search-variant` record, with the participa
   - `none`: `record_only` is true, so the page was not changed.
 
 Without a participant identifier no variant is assigned, a warning is logged, the site `manipulations` apply, and the record has `source` set to an empty string.
+
+## Done marker
+
+When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, as soon as a page has no pack or is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
+
+A page can be kept hidden until then with rex-page-manipulation's `obscure_page`, using `"wait_for": "html.rex-local-search-done"`, and its `delay` as the longest wait.

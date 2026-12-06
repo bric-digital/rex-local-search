@@ -53,6 +53,8 @@ class LocalSearchModule extends REXClientModule {
       const response = responses.find((entry) => entry.messageType === 'waitForConfiguration')
 
       if (response === undefined || response.outcome !== 'success') {
+        this.markDone()
+
         return
       }
 
@@ -86,9 +88,17 @@ class LocalSearchModule extends REXClientModule {
           this.processSite(site, config)
             .catch((error) => {
               console.error('[rex-local-search] Could not process the page.', error)
+
+              this.markDone()
             })
        }
+      } else {
+        this.markDone()
       }
+    }).catch((error) => {
+      console.error('[rex-local-search] Could not get the configuration.', error)
+
+      this.markDone()
     })
 
 
@@ -110,11 +120,15 @@ class LocalSearchModule extends REXClientModule {
     const assignment = config.variant_assignment
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
-      return site.detectElements(config).then(() => {})
+      return site.detectElements(config).then(() => {
+        this.markDone()
+      })
     }
 
     if (validVariants(assignment.variants) === false && assignment.record_only === true) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Recording nothing.')
+
+      this.markDone()
 
       return Promise.resolve()
     }
@@ -122,7 +136,9 @@ class LocalSearchModule extends REXClientModule {
     if (validVariants(assignment.variants) === false) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
 
-      return site.detectElements(config).then(() => {})
+      return site.detectElements(config).then(() => {
+        this.markDone()
+      })
     }
 
     const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
@@ -131,6 +147,8 @@ class LocalSearchModule extends REXClientModule {
       return this.chooseVariant(identifier, variants).then((variant) => {
         if (assignment.record_only === true) {
           return site.detectPack(config).then((packFound) => {
+            this.markDone()
+
             return this.recordVariant(identifier, packFound, variant, 'none')
           })
         }
@@ -144,10 +162,16 @@ class LocalSearchModule extends REXClientModule {
         return site.detectElements(variantConfig).then((packFound) => {
           const applied = this.reorder(site, packFound, variant)
 
+          this.markDone()
+
           return this.recordVariant(identifier, packFound, variant, applied)
         })
       })
     })
+  }
+
+  markDone() {
+    document.documentElement.classList.add('rex-local-search-done')
   }
 
   fetchIdentifier():Promise<string> {
