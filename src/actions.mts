@@ -109,7 +109,7 @@ function treatElement(site:LocalSearchSite, element:HTMLElement, action:REXLocal
 
   element.setAttribute(TREATED_ATTRIBUTE, action.kind)
 
-  writeTreatedResult(result, element, action.placement ?? 'in_place')
+  writeTreatedResult(result, element, result.placement)
 
   return true
 }

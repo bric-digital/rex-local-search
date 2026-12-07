@@ -12,6 +12,10 @@ const NARROW_AD_PAGES = [
   { name: 'variants/joes-pizza-nyc-times-square-ad-inside-panel', query: 'joes pizza nyc times square', where: 'inside the panel wrapper' }
 ]
 
+const NO_PANEL_PAGE = { name: 'things-to-do-in-nyc', query: 'things to do in nyc' }
+
+const LATER_RESULT_BLOCK = '#rso > div:has([data-rpos="24"])'
+
 const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"])'
 
 const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"])'
@@ -48,6 +52,32 @@ function setTreatment(serviceWorker, enabled) {
     configuration.local_search.enabled = enabled
     configuration.local_search.page_elements = [TREAT_PANELS]
   })
+}
+
+function setLaterResultAsNarrowPanel(serviceWorker, placement) {
+  const action = { action: 'collapse_local_serp', kind: 'business_panel_narrow', selector: '.rex-test-later-result' }
+
+  if (placement !== undefined) {
+    action.placement = placement
+  }
+
+  return setConfiguration(serviceWorker, (configuration) => {
+    configuration.page_manipulation.page_elements = [{
+      base_url: 'https://www.google.com/search',
+      actions: [{ selector: LATER_RESULT_BLOCK, action: 'add_class', class_name: 'rex-test-later-result' }]
+    }]
+    configuration.local_search.enabled = true
+    configuration.local_search.page_elements = [{ base_url: 'https://www.google.com/search', actions: [action] }]
+  })
+}
+
+async function treatLaterResult(page, serviceWorker, placement) {
+  await setLaterResultAsNarrowPanel(serviceWorker, placement)
+
+  await loadDeckPage(page, serviceWorker, NO_PANEL_PAGE.name, NO_PANEL_PAGE.query)
+  await waitForDone(page)
+
+  await expect(page.locator(CARD)).toHaveCount(1)
 }
 
 function readPanelBeforeTreatment(page, panelSelector) {
@@ -229,6 +259,18 @@ test.describe('REX Local Search single-business panels', () => {
       expect(await untouchedSnapshot(page, RIGHT_COLUMN_AD)).toEqual(adBefore)
     })
   }
+
+  test('the narrow kind places its result at the top of the results by default', async ({ page, serviceWorker }) => {
+    await treatLaterResult(page, serviceWorker, undefined)
+
+    await expect(page.locator(`#rso > :first-child${CARD}`)).toHaveCount(1)
+  })
+
+  test('an action placement replaces the kind default', async ({ page, serviceWorker }) => {
+    await treatLaterResult(page, serviceWorker, 'in_place')
+
+    await expect(page.locator(`#rso > :first-child${CARD}`)).toHaveCount(0)
+  })
 
   test('a panel without hours shows no stray separator', async ({ page, serviceWorker }) => {
     const before = await treatPage(page, serviceWorker, FULL_WIDTH_NO_HOURS_PAGE, FULL_WIDTH_PANEL)

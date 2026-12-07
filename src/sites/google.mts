@@ -275,7 +275,8 @@ export class GoogleLocalSite extends LocalSearchSite {
       link: this.moreLink(element),
       image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
       icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
-      parts: []
+      parts: [],
+      placement: 'in_place'
     }, element, 'in_place')
   }
 
@@ -296,7 +297,8 @@ export class GoogleLocalSite extends LocalSearchSite {
       link: this.actionLink(scopes, parameters.link),
       image: this.actionImage(element, scopes, parameters.image),
       icon: this.actionImage(element, scopes, parameters.icon),
-      parts: parts
+      parts: parts,
+      placement: parameters.placement ?? 'in_place'
     }
   }
 

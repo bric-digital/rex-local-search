@@ -266,6 +266,7 @@ export interface TreatedResult {
   image: string|null
   icon: string|null
   parts: HTMLElement[]
+  placement: TreatedPlacement
 }
 
 export type TreatedPlacement = 'in_place' | 'top_of_results'
