@@ -9,13 +9,13 @@ const DONE_CLASS = 'rex-local-search-done'
 
 export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
 
-const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
+export const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"]):has(+ div a[href^="/maps/place/"])'
 
-export const FULL_WIDTH_PANEL = `[role="main"] > div:has([data-attrid="title"]):has(+ div a[href^="/maps/place/"])${WITHOUT_AD}`
+export const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])'
 
-export const NARROW_PANEL = `#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])${WITHOUT_AD}`
+export const HOTELS_BLOCK = '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso))'
 
-export const HOTELS_PACK = `[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso))${WITHOUT_AD}`
+export const HOTELS_PACK = `${HOTELS_BLOCK}:not(:has([role="heading"]:containsInsensitive("Sponsored")))`
 
 export const TAG_ELEMENTS = {
   base_url: 'https://www.google.com/search',

@@ -183,6 +183,10 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   clonedElement.classList.add('rex-local-search-collapsed')
   clonedElement.setAttribute('data-rex-local-search-kind', result.kind)
 
+  if (result.containsAds) {
+    clonedElement.setAttribute('data-rex-local-search-contains-ads', 'true')
+  }
+
   const h3s = result.title.trim() === '' ? [] : clonedElement.querySelectorAll('h3')
 
   for (const h3 of h3s) {

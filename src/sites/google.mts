@@ -1,7 +1,7 @@
 import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
 import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
-import { googleActionDefaults } from './google-action-defaults.mjs'
+import { AD_MARKERS, googleActionDefaults } from './google-action-defaults.mjs'
 
 const DEFAULT_PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
 
@@ -280,7 +280,8 @@ export class GoogleLocalSite extends LocalSearchSite {
       image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
       icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
       parts: [],
-      placement: 'in_place'
+      placement: 'in_place',
+      containsAds: this.holdsAd([element])
     }, element, 'in_place')
   }
 
@@ -301,7 +302,8 @@ export class GoogleLocalSite extends LocalSearchSite {
       image: this.actionImage(element, scopes, parameters.image),
       icon: this.actionImage(element, scopes, parameters.icon),
       parts: parts,
-      placement: parameters.placement ?? 'in_place'
+      placement: parameters.placement ?? 'in_place',
+      containsAds: this.holdsAd(scopes)
     }
   }
 
@@ -342,6 +344,10 @@ export class GoogleLocalSite extends LocalSearchSite {
     }
 
     return parts
+  }
+
+  holdsAd(scopes:HTMLElement[]):boolean {
+    return scopes.some((scope) => scope.matches(AD_MARKERS) || scope.querySelector(AD_MARKERS) !== null)
   }
 
   firstMatch(scopes:HTMLElement[], selector:string):HTMLElement|null {

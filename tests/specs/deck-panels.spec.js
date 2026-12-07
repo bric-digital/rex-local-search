@@ -255,6 +255,7 @@ test.describe('REX Local Search single-business panels', () => {
       await expect(page.locator(`${CARD}[data-rex-local-search-kind="business_panel_narrow"]`)).toHaveCount(1)
       await expect(page.locator('#rhs [data-attrid="title"]')).toHaveCount(0)
       await expect(page.locator(RIGHT_COLUMN_BUSINESS_BLOCKS)).toHaveCount(0)
+      await expect(page.locator(`${CARD}:not([data-rex-local-search-contains-ads])`)).toHaveCount(1)
 
       expect(await untouchedSnapshot(page, RIGHT_COLUMN_AD)).toEqual(adBefore)
     })

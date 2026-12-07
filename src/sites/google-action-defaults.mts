@@ -1,14 +1,14 @@
 import { REXLocalSearchCollapseAction } from '../types.mjs'
 
-const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
+export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
 
 const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
 
 const PLACES_LINK = 'a[href^="/maps/place/"]'
 
-const PANEL_HEADER = `[role="main"] > div:has([data-attrid="title"]):has(+ div ${PLACES_LINK})${WITHOUT_AD}`
+const PANEL_HEADER = `[role="main"] > div:has([data-attrid="title"]):has(+ div ${PLACES_LINK})`
 
-const PANEL_MEDIA = `${PANEL_HEADER} + div:has(${PLACES_LINK})${WITHOUT_AD}`
+const PANEL_MEDIA = `${PANEL_HEADER} + div:has(${PLACES_LINK})`
 
 const RIGHT_COLUMN_PANEL_BLOCKS = `#rhs [data-rpos]:has([data-kpid])${WITHOUT_AD}`
 

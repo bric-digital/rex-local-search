@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { AD_MARKERS, HOTELS_PACK, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
+import { AD_MARKERS, HOTELS_BLOCK, HOTELS_PACK, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
 
 const HOTELS_PAGE = { name: 'hotels-in-new-york', query: 'hotels in new york' }
 
@@ -51,7 +51,7 @@ function readPackBeforeTreatment(page) {
       firstRowName: pack.querySelector(rowsSelector).innerText.split('\n')[0].trim(),
       seeMoreLink: seeMore.getAttribute('href')
     }
-  }, { packSelector: HOTELS_PACK, rowsSelector: HOTEL_ROWS })
+  }, { packSelector: HOTELS_BLOCK, rowsSelector: HOTEL_ROWS })
 }
 
 async function treatPage(page, serviceWorker, { name, query }, actionValues) {
@@ -111,7 +111,7 @@ test.describe('REX Local Search hotels pack', () => {
     await treatPage(page, serviceWorker, HOTELS_PAGE, {})
 
     await expect(page.locator(`${CARD}[data-rex-local-search-kind="hotels"]`)).toHaveCount(1)
-    await expect(page.locator(HOTELS_PACK)).toHaveCount(0)
+    await expect(page.locator(HOTELS_BLOCK)).toHaveCount(0)
     await expect(page.locator(`${HOTEL_ROWS}:not(#rso *)`)).toHaveCount(0)
     await expect(page.locator(`#rso > :first-child${CARD}`)).toHaveCount(1)
   })
@@ -129,7 +129,7 @@ test.describe('REX Local Search hotels pack', () => {
   })
 
   for (const sponsoredPage of SPONSORED_BLOCK_PAGES) {
-    test(`a hotels block that holds ${sponsoredPage.marked} is not treated`, async ({ page, serviceWorker }) => {
+    test(`the Sponsored Hotels carousel marked with ${sponsoredPage.marked} stays as it is`, async ({ page, serviceWorker }) => {
       const { before, after } = await snapshotsBeforeAndAfter(page, serviceWorker, sponsoredPage, [SPONSORED_BLOCK])
 
       expect(before[0].length).toBe(1)
@@ -137,6 +137,7 @@ test.describe('REX Local Search hotels pack', () => {
 
       expect(after).toEqual(before)
       expect(await comesBefore(page, SPONSORED_BLOCK, CARD)).toBe(true)
+      await expect(page.locator(`${CARD}:not([data-rex-local-search-contains-ads])`)).toHaveCount(1)
     })
   }
 

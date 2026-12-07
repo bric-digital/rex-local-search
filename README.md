@@ -41,7 +41,7 @@ Besides the local pack, the module treats elements that `page_elements` rules na
 }
 ```
 
-`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`.
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`. An element is treated whether or not it holds an ad. When the element or one of its parts holds an ad marker (`data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link, `/aclk?`), the treated result carries `data-rex-local-search-contains-ads="true"`, so a page record such as rex-page-events-search's `contains_ads` can still see the ad. A local pack's treated result is marked the same way.
 
 The other parameters, with their defaults when the kind supplies none:
 
@@ -67,8 +67,8 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
     {
       "base_url": "https://www.google.com/search",
       "actions": [
-        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):has(+ div a[href^=\"/maps/place/\"]):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-business-panel" },
-        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"]):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-business-panel-narrow" }
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):has(+ div a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel-narrow" }
       ]
     }
   ]
@@ -88,27 +88,27 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
 
 rex-page-manipulation acts only when its `enabled` is `true`, and only if the extension loads its browser part. `local_search` also needs `"enabled": true` and its `sites` entry, as in "Query variants" below.
 
-The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. Neither takes a block that holds an ad marker: `data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link (`/aclk?`), the markers rex-page-events-search's `contains_ads` uses. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
 
 - `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
 - `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
 - `breadcrumb`: `Maps`; `link`: the panel's Places link; `image`: the first image in the panel.
 - `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
-- `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
+- `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A right-column part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
 
 ## Hotels pack
 
 The main hotels pack, with the "Hotels" heading, dates, prices and booking, is tagged and treated the same way:
 
 ```json
-{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-hotel-pack" }
+{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\")))", "class_name": "rex-serp-hotel-pack" }
 ```
 
 ```json
 { "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
 ```
 
-The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or a block that holds an ad marker. The `hotels` kind supplies:
+The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or the "Sponsored Hotels" carousel, found by its heading with rex-core's `:containsInsensitive`. The main pack is treated whether or not it holds an ad. The `hotels` kind supplies:
 
 - `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
 - `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.
