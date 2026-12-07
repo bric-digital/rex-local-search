@@ -62,6 +62,7 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
 
 ```json
 "page_manipulation": {
+  "enabled": true,
   "page_elements": [
     {
       "base_url": "https://www.google.com/search",
@@ -84,6 +85,8 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
   ]
 }
 ```
+
+rex-page-manipulation acts only when its `enabled` is `true`, and only if the extension loads its browser part. `local_search` also needs `"enabled": true` and its `sites` entry, as in "Query variants" below.
 
 The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. Neither takes a block that holds an ad marker: `data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link (`/aclk?`), the markers rex-page-events-search's `contains_ads` uses. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
 
@@ -160,6 +163,8 @@ A variant is chosen from a hash of the participant identifier and the normalized
 ### Record only
 
 `variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
+
+The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules, the same `local_search.page_elements` and the same site `selectors` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
 ### Record
 

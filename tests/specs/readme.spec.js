@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { test, expect } from './fixtures.js'
-import { TAG_ELEMENTS, TREAT_ELEMENTS } from './deck-helpers.js'
+import { TAG_ELEMENTS, TREAT_ELEMENTS, waitForConfiguration } from './deck-helpers.js'
 
 const README_URL = new URL('../../README.md', import.meta.url)
 
@@ -36,11 +36,24 @@ test('the README\'s add_class rules are the ones the tests configure', async () 
   }
 })
 
-test('the README\'s panel actions are the ones the tests configure', async () => {
+test('the README\'s rex-page-manipulation section is enabled, as the tests configure it', async ({ serviceWorker }) => {
   const blocks = await readmeJsonBlocks()
   const panels = blocks.find((block) => block.page_manipulation !== undefined)
-  const panelActions = TREAT_ELEMENTS.actions.filter((action) => action.kind !== 'hotels')
 
-  expect(panels.local_search.page_elements[0].actions).toEqual(panelActions)
+  await waitForConfiguration(serviceWorker)
+
+  const configuration = await serviceWorker.evaluate(() => self.rexCorePlugin.fetchConfiguration())
+
+  expect(configuration.page_manipulation.enabled).toBe(true)
+  expect(panels.page_manipulation.enabled).toBe(true)
+})
+
+test('the README\'s collapse actions are the ones the tests configure', async () => {
+  const blocks = await readmeJsonBlocks()
+  const panels = blocks.find((block) => block.page_manipulation !== undefined)
+  const hotels = blocks.find((block) => block.kind === 'hotels')
+
+  expect([...panels.local_search.page_elements[0].actions, hotels]).toEqual(TREAT_ELEMENTS.actions)
   expect(panels.page_manipulation.page_elements[0].base_url).toBe(TAG_ELEMENTS.base_url)
+  expect(panels.local_search.page_elements[0].base_url).toBe(TREAT_ELEMENTS.base_url)
 })
