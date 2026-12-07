@@ -34,6 +34,7 @@ export interface REXLocalSearchSiteManipulationConfiguration {
   descriptions?:string
   icon?:string
   preview?:string
+  breadcrumb?:string
 }
 
 export interface REXLocalSearchReorderConfiguration {
@@ -226,3 +227,15 @@ export interface TextRun {
 }
 
 export type SnippetLine = TextRun[]
+
+export interface TreatedResult {
+  kind: string
+  title: string
+  snippet: SnippetLine[]
+  breadcrumbPath: string
+  link: string
+  image: string|null
+  icon: string|null
+}
+
+export type TreatedPlacement = 'in_place' | 'top_of_results'
