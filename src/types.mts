@@ -91,6 +91,11 @@ export interface REXLocalSearchCollapseAction {
   parts?: string[],
 }
 
+export interface FoundElement {
+  element: HTMLElement,
+  action: REXLocalSearchCollapseAction,
+}
+
 export interface REXLocalSearchPageElementRule {
   base_url: string,
   actions: REXLocalSearchCollapseAction[],

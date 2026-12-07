@@ -14,26 +14,52 @@ import {
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
   REXLocalSearchVariantConfiguration,
-  LocalSearchSite
+  LocalSearchSite,
+  FoundElement
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
-import { DEFAULT_WAIT_MS, TREATED_ATTRIBUTE, runActions } from './actions.mjs'
+import { DEFAULT_WAIT_MS, findElements, handleFound, runActions } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
-function cardKinds():string[] {
-  const cards = document.querySelectorAll<HTMLElement>('.rex-local-search-collapsed')
-
-  return [...cards].map((card) => card.getAttribute('data-rex-local-search-kind') ?? '')
+interface KindedElement {
+  element: HTMLElement
+  kind: string
 }
 
-function foundKinds(site:LocalSearchSite):string[] {
-  const found = document.querySelectorAll<HTMLElement>(`.rex-local-search-widget, [${TREATED_ATTRIBUTE}]`)
+function comparePageOrder(first:KindedElement, second:KindedElement):number {
+  if (first.element === second.element) {
+    return 0
+  }
 
-  return [...found].map((element) => element.getAttribute(TREATED_ATTRIBUTE) ?? site.packKind(element))
+  if ((first.element.compareDocumentPosition(second.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+    return -1
+  }
+
+  return 1
+}
+
+function foundKinds(site:LocalSearchSite, found:FoundElement[]):string[] {
+  const kinded:KindedElement[] = []
+
+  for (const { element, action } of found) {
+    if (kinded.some((entry) => entry.element === element) === false) {
+      kinded.push({ element: element, kind: action.kind })
+    }
+  }
+
+  for (const pack of document.querySelectorAll<HTMLElement>('.rex-local-search-widget')) {
+    if (kinded.some((entry) => entry.element === pack) === false) {
+      kinded.push({ element: pack, kind: site.packKind(pack) })
+    }
+  }
+
+  kinded.sort(comparePageOrder)
+
+  return kinded.map((entry) => entry.kind)
 }
 
 class LocalSearchModule extends REXClientModule {
@@ -164,25 +190,25 @@ class LocalSearchModule extends REXClientModule {
 
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
-        if (assignment.record_only === true) {
-          return site.detectPack(config).then(() => {
-            return this.runPageActions(site, false).then(() => {
-              this.markDone()
+        return site.detectPack(config).then(() => this.findPageElements(site)).then((found) => {
+          const kinds = foundKinds(site, found)
 
-              return this.recordVariant(identifier, foundKinds(site), variant, 'none')
-            })
-          })
-        }
+          if (assignment.record_only === true) {
+            handleFound(site, found, false)
 
-        const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
+            this.markDone()
 
-        if (variant !== undefined) {
-          variantConfig.manipulations = variant.manipulations
-        }
+            return this.recordVariant(identifier, kinds, variant, 'none')
+          }
 
-        return site.detectElements(variantConfig).then(() => {
-          return this.runPageActions(site, true).then(() => {
-            const kinds = cardKinds()
+          const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
+
+          if (variant !== undefined) {
+            variantConfig.manipulations = variant.manipulations
+          }
+
+          return site.detectElements(variantConfig).then(() => {
+            handleFound(site, found, true)
 
             const applied = this.reorder(site, kinds.length > 0, variant)
 
@@ -195,16 +221,30 @@ class LocalSearchModule extends REXClientModule {
     })
   }
 
+  remainingWaitMs():number {
+    const waitMs = this.configuration?.wait_ms ?? DEFAULT_WAIT_MS
+
+    return this.configurationArrivedMs + waitMs - Date.now()
+  }
+
   runPageActions(site:LocalSearchSite, change:boolean):Promise<HTMLElement[]> {
     if (this.configuration === undefined || site.onLocalSite() === false) {
       return Promise.resolve([])
     }
 
     const rules = this.configuration.page_elements ?? []
-    const waitMs = this.configuration.wait_ms ?? DEFAULT_WAIT_MS
-    const remainingMs = this.configurationArrivedMs + waitMs - Date.now()
 
-    return runActions(site, rules, remainingMs, change)
+    return runActions(site, rules, this.remainingWaitMs(), change)
+  }
+
+  findPageElements(site:LocalSearchSite):Promise<FoundElement[]> {
+    if (this.configuration === undefined || site.onLocalSite() === false) {
+      return Promise.resolve([])
+    }
+
+    const rules = this.configuration.page_elements ?? []
+
+    return findElements(site, rules, this.remainingWaitMs())
   }
 
   markDone() {

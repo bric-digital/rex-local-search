@@ -29,6 +29,7 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 
 - `joes-pizza-nyc-times-square-ad-beside-panel.html`: the sponsored tile from the right column of `seaworld-san-diego.html` added to the right column, beside the panel's container.
 - `joes-pizza-nyc-times-square-ad-inside-panel.html`: the same tile added inside the panel's container, before its first block, as Google placed it on `seaworld-san-diego.html`.
+- `joes-pizza-nyc-times-square-with-pack.html`: the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="5"`, so the page holds a narrow panel and a pack.
 - `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
 - `hotels-in-new-york-sponsored-block.html`: a copy of the "More hotels" block added above the main hotels pack, with its heading changed to "Sponsored Hotels" and its first `/travel/search` link pointed at `/aclk`. The saved page has no sponsored hotels carousel, so this stands in for one.
 

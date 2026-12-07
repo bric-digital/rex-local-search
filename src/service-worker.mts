@@ -43,7 +43,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
                 weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',
                 manipulations: 'Object keyed by CSS class, in the same form as the site manipulations. Applied in place of the site manipulations.',
                 reorder: {
-                  target_websites: 'Array of domain strings, default none. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.'
+                  target_websites: 'Array of domain strings, default none. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.'
                 }
               }]
             }

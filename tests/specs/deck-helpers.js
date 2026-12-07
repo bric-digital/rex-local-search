@@ -7,6 +7,24 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data
 
 const DONE_CLASS = 'rex-local-search-done'
 
+export const TAG_ELEMENTS = {
+  base_url: 'https://www.google.com/search',
+  actions: [
+    { selector: '[role="main"] > div:has([data-attrid="title"])', action: 'add_class', class_name: 'rex-serp-business-panel' },
+    { selector: '#rhs [data-rpos]:has([data-attrid="title"])', action: 'add_class', class_name: 'rex-serp-business-panel-narrow' },
+    { selector: '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso)):not(:has(a[href^="/aclk"]))', action: 'add_class', class_name: 'rex-serp-hotel-pack' }
+  ]
+}
+
+export const TREAT_ELEMENTS = {
+  base_url: 'https://www.google.com/search',
+  actions: [
+    { action: 'collapse_local_serp', kind: 'business_panel', selector: '.rex-serp-business-panel' },
+    { action: 'collapse_local_serp', kind: 'business_panel_narrow', selector: '.rex-serp-business-panel-narrow' },
+    { action: 'collapse_local_serp', kind: 'hotels', selector: '.rex-serp-hotel-pack' }
+  ]
+}
+
 export async function waitForConfiguration(serviceWorker) {
   await expect.poll(() => serviceWorker.evaluate(() => self.rexCorePlugin.fetchConfiguration().then((configuration) => configuration?.local_search !== undefined)), { timeout: 15000 }).toBe(true)
 }

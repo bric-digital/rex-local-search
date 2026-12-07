@@ -54,7 +54,7 @@ The other parameters, with their defaults when the kind supplies none:
 
 On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is found by the site's `pack` selector and treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
 
-`wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something. On a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer.
+`wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something. On a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
 
 ## Single-business panels
 
@@ -168,8 +168,8 @@ The module acts only on web results pages: on Google, `/search` with a `q` param
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
 - `url`: the results page address.
-- `pack_found`: whether the page had at least one treated result, of any kind: a local pack or an element a `page_elements` action treated. On a record-only page, whether at least one such element was found.
-- `kinds`: the kind of each treated result, in page order before any reorder, such as `["business_panel", "places"]`. On a record-only page, the kind of each element found. Present only when `pack_found` is true.
+- `pack_found`: whether the page had a local pack or an element a `page_elements` action found, whether or not it was then treated. Record-only and treated pages are judged the same way.
+- `kinds`: the kind of each local pack and found element, in page order as the page was before any treatment, such as `["business_panel", "places"]`. A treated result placed `top_of_results` is still listed where its element was. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
 - `applied`: present only when `pack_found` is true.
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.

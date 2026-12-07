@@ -1,11 +1,11 @@
-import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchPageElementRule, TreatedResult } from './types.mjs'
+import { FoundElement, LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchPageElementRule, TreatedResult } from './types.mjs'
 import { hasResultToCopy, writeTreatedResult } from './sites/google-treated-result.mjs'
 
 export const DEFAULT_WAIT_MS = 1000
 
 const COLLAPSE_ACTION = 'collapse_local_serp'
 
-export const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
+const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
 
 export function actionSelector(action:REXLocalSearchCollapseAction, engine:string):string|null {
   if (action.selectors !== undefined && action.selectors[engine] !== undefined) {
@@ -114,27 +114,37 @@ function treatElement(site:LocalSearchSite, element:HTMLElement, action:REXLocal
   return true
 }
 
-function handleElements(site:LocalSearchSite, elements:HTMLElement[], action:REXLocalSearchCollapseAction, change:boolean):HTMLElement[] {
+function handleElement(site:LocalSearchSite, element:HTMLElement, action:REXLocalSearchCollapseAction, change:boolean):boolean {
+  if (element.hasAttribute(TREATED_ATTRIBUTE)) {
+    return false
+  }
+
+  if (change === false) {
+    element.setAttribute(TREATED_ATTRIBUTE, action.kind)
+
+    return true
+  }
+
+  return treatElement(site, element, action)
+}
+
+export function handleFound(site:LocalSearchSite, found:FoundElement[], change:boolean):HTMLElement[] {
   const handled:HTMLElement[] = []
 
-  for (const element of elements) {
-    if (element.hasAttribute(TREATED_ATTRIBUTE)) {
-      continue
-    }
-
-    if (change === false) {
-      element.setAttribute(TREATED_ATTRIBUTE, action.kind)
-
-      handled.push(element)
-    } else if (treatElement(site, element, action)) {
-      handled.push(element)
+  for (const { element, action } of found) {
+    try {
+      if (handleElement(site, element, action, change)) {
+        handled.push(element)
+      }
+    } catch (error) {
+      console.warn('[rex-local-search] An action failed, so its elements stay as they are.', error)
     }
   }
 
   return handled
 }
 
-function startAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number, change:boolean):Promise<HTMLElement[]> {
+function startAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number):Promise<FoundElement[]> {
   if (action.action !== COLLAPSE_ACTION) {
     console.warn(`[rex-local-search] Unknown action skipped: ${action.action}`)
 
@@ -150,13 +160,15 @@ function startAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, 
   }
 
   return waitForElements(selector, deadlineMs).then((elements) => {
-    return handleElements(site, elements, action, change)
+    return elements.map((element) => {
+      return { element: element, action: action }
+    })
   })
 }
 
-function runAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number, change:boolean):Promise<HTMLElement[]> {
+function findForAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number):Promise<FoundElement[]> {
   return Promise.resolve()
-    .then(() => startAction(site, action, deadlineMs, change))
+    .then(() => startAction(site, action, deadlineMs))
     .catch((error) => {
       console.warn('[rex-local-search] An action failed, so its elements stay as they are.', error)
 
@@ -184,28 +196,44 @@ function ruleApplies(rule:REXLocalSearchPageElementRule):boolean {
   return window.location.href.toLowerCase().includes(rule.base_url.toLowerCase())
 }
 
-export function runActions(site:LocalSearchSite, rules:REXLocalSearchPageElementRule[], waitMs:number, change:boolean):Promise<HTMLElement[]> {
-  const deadlineMs = Date.now() + waitMs
-
-  const actionRuns:Promise<HTMLElement[]>[] = []
+function applicableActions(rules:REXLocalSearchPageElementRule[]):REXLocalSearchCollapseAction[] {
+  const actions:REXLocalSearchCollapseAction[] = []
 
   for (const rule of rules) {
     if (isUsableRule(rule) === false || ruleApplies(rule) === false) {
       continue
     }
 
-    for (const action of rule.actions) {
-      actionRuns.push(runAction(site, action, deadlineMs, change))
-    }
+    actions.push(...rule.actions)
   }
 
-  return Promise.all(actionRuns).then((handledPerAction) => {
-    const handled:HTMLElement[] = []
+  return actions
+}
 
-    for (const elements of handledPerAction) {
-      handled.push(...elements)
-    }
+function flatten<T>(lists:T[][]):T[] {
+  const items:T[] = []
 
-    return handled
+  for (const list of lists) {
+    items.push(...list)
+  }
+
+  return items
+}
+
+export function findElements(site:LocalSearchSite, rules:REXLocalSearchPageElementRule[], waitMs:number):Promise<FoundElement[]> {
+  const deadlineMs = Date.now() + waitMs
+
+  const finds = applicableActions(rules).map((action) => findForAction(site, action, deadlineMs))
+
+  return Promise.all(finds).then(flatten)
+}
+
+export function runActions(site:LocalSearchSite, rules:REXLocalSearchPageElementRule[], waitMs:number, change:boolean):Promise<HTMLElement[]> {
+  const deadlineMs = Date.now() + waitMs
+
+  const actionRuns = applicableActions(rules).map((action) => {
+    return findForAction(site, action, deadlineMs).then((found) => handleFound(site, found, change))
   })
+
+  return Promise.all(actionRuns).then(flatten)
 }
