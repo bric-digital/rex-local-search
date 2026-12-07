@@ -153,6 +153,14 @@ test.describe('REX Local Search swap across kinds', () => {
     expect(await cardKindsOnPage(page)).toEqual(record.kinds)
   })
 
+  test('kinds lists a pack before an element that comes after it, in both modes', async ({ page, serviceWorker }) => {
+    const treated = await treatPage(page, serviceWorker, NARROW_PANEL_AND_PACK_PAGE, {}, 1)
+    const recorded = await treatPage(page, serviceWorker, NARROW_PANEL_AND_PACK_PAGE, { recordOnly: true }, 2)
+
+    expect(treated.kinds).toEqual(['places', 'business_panel_narrow'])
+    expect(recorded.kinds).toEqual(['places', 'business_panel_narrow'])
+  })
+
   test('record-only fills kinds without changing the page', async ({ page, serviceWorker }) => {
     await setTreatment(serviceWorker, { enabled: false })
 
