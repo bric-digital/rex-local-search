@@ -88,6 +88,7 @@ export interface REXLocalSearchCollapseAction {
   items?: string,
   image?: string,
   icon?: string,
+  parts?: string[],
 }
 
 export interface REXLocalSearchPageElementRule {
@@ -251,6 +252,7 @@ export class LocalSearchSite {
 export interface TextRun {
   text: string
   bold: boolean
+  node?: Node
 }
 
 export type SnippetLine = TextRun[]
@@ -263,6 +265,7 @@ export interface TreatedResult {
   link: string
   image: string|null
   icon: string|null
+  parts: HTMLElement[]
 }
 
 export type TreatedPlacement = 'in_place' | 'top_of_results'

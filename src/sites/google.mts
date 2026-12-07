@@ -1,6 +1,7 @@
 import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
 import { renderTemplate, runsText } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
+import { googleActionDefaults } from './google-action-defaults.mjs'
 
 const DEFAULT_PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
 
@@ -52,6 +53,8 @@ const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
 
 const FIRST_IMAGE = 'first'
+
+const COPIED_FIELD = 'rating'
 
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
@@ -271,14 +274,17 @@ export class GoogleLocalSite extends LocalSearchSite {
       breadcrumbPath: manipulation.breadcrumb ?? DEFAULT_BREADCRUMB,
       link: this.moreLink(element),
       image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
-      icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element)
+      icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
+      parts: []
     }, element, 'in_place')
   }
 
   treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {
     const parameters = this.actionParameters(action)
+    const parts = this.panelParts(element, parameters.parts ?? [])
+    const scopes = [element, ...parts]
 
-    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, parameters)
+    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, scopes, parameters)
     const title = renderTemplate(parameters.title ?? '', valueOf)
     const snippet = (parameters.snippet ?? []).map((line) => renderTemplate(line, valueOf))
 
@@ -287,17 +293,81 @@ export class GoogleLocalSite extends LocalSearchSite {
       title: runsText(title),
       snippet: snippet,
       breadcrumbPath: parameters.breadcrumb ?? '',
-      link: this.actionLink(element, parameters.link),
-      image: this.actionImage(element, parameters.image),
-      icon: this.actionImage(element, parameters.icon)
+      link: this.actionLink(scopes, parameters.link),
+      image: this.actionImage(element, scopes, parameters.image),
+      icon: this.actionImage(element, scopes, parameters.icon),
+      parts: parts
     }
   }
 
   actionParameters(action:REXLocalSearchCollapseAction):REXLocalSearchCollapseAction {
-    return action
+    const defaults = googleActionDefaults(action.kind)
+
+    return {
+      ...defaults,
+      ...action,
+      fields: {
+        ...defaults.fields,
+        ...action.fields
+      }
+    }
   }
 
-  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, parameters:REXLocalSearchCollapseAction):TextRun[] {
+  panelParts(element:HTMLElement, partSelectors:string[]):HTMLElement[] {
+    const parts:HTMLElement[] = []
+
+    for (const selector of partSelectors) {
+      for (const part of document.querySelectorAll<HTMLElement>(selector)) {
+        const overlaps = [element, ...parts].some((taken) => taken.contains(part) || part.contains(taken))
+
+        if (overlaps === false) {
+          parts.push(part)
+        }
+      }
+    }
+
+    return parts
+  }
+
+  firstMatch(scopes:HTMLElement[], selector:string):HTMLElement|null {
+    for (const scope of scopes) {
+      const match = scope.querySelector<HTMLElement>(selector)
+
+      if (match !== null) {
+        return match
+      }
+    }
+
+    return null
+  }
+
+  firstImage(scopes:HTMLElement[]):string|null {
+    for (const scope of scopes) {
+      const image = scope.querySelector('img')
+
+      if (image !== null) {
+        return image.src || null
+      }
+    }
+
+    return null
+  }
+
+  copiedElements(scopes:HTMLElement[], selector:string):TextRun[] {
+    for (const scope of scopes) {
+      const matches = [...scope.querySelectorAll(selector)]
+
+      if (matches.length > 0) {
+        return matches.map((match) => {
+          return { text: match.textContent ?? '', bold: false, node: match.cloneNode(true) }
+        })
+      }
+    }
+
+    return []
+  }
+
+  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, scopes:HTMLElement[], parameters:REXLocalSearchCollapseAction):TextRun[] {
     if (name === 'placelist' && parameters.items !== undefined) {
       const limit = parseInt(argument ?? '', 10)
       const rows = [...element.querySelectorAll<HTMLElement>(parameters.items)]
@@ -307,8 +377,12 @@ export class GoogleLocalSite extends LocalSearchSite {
 
     const fieldSelector = parameters.fields?.[name]
 
+    if (fieldSelector !== undefined && name === COPIED_FIELD) {
+      return this.copiedElements(scopes, fieldSelector)
+    }
+
     if (fieldSelector !== undefined) {
-      const text = element.querySelector(fieldSelector)?.textContent?.trim() ?? ''
+      const text = this.firstMatch(scopes, fieldSelector)?.textContent?.trim() ?? ''
 
       return [{ text: text, bold: false }]
     }
@@ -316,21 +390,21 @@ export class GoogleLocalSite extends LocalSearchSite {
     return this.templateValue(name, argument, element)
   }
 
-  actionLink(element:HTMLElement, linkSelector:string|undefined):string {
+  actionLink(scopes:HTMLElement[], linkSelector:string|undefined):string {
     if (linkSelector === undefined) {
       return ''
     }
 
-    return element.querySelector(linkSelector)?.getAttribute('href') ?? ''
+    return this.firstMatch(scopes, linkSelector)?.getAttribute('href') ?? ''
   }
 
-  actionImage(element:HTMLElement, source:string|undefined):string|null {
+  actionImage(element:HTMLElement, scopes:HTMLElement[], source:string|undefined):string|null {
     if (source === undefined) {
       return null
     }
 
     if (source === FIRST_IMAGE) {
-      return element.querySelector('img')?.src || null
+      return this.firstImage(scopes)
     }
 
     return this.resolveImage(source, element)

@@ -19,7 +19,9 @@ function snippetNodes(snippet:SnippetLine[]):Node[] {
     }
 
     for (const run of line) {
-      if (run.bold) {
+      if (run.node !== undefined) {
+        nodes.push(run.node.cloneNode(true))
+      } else if (run.bold) {
         const bold = document.createElement('b')
 
         bold.textContent = run.text
@@ -266,6 +268,10 @@ export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, p
   }
 
   removeReplaced(replaced)
+
+  for (const part of result.parts) {
+    removeReplaced(part)
+  }
 
   return card
 }

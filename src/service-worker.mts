@@ -53,18 +53,19 @@ class LocalSearchModule extends REXServiceWorkerModule {
           base_url: 'String. The actions apply on pages whose URL contains this text, compared case-insensitively.',
           actions: [{
             action: 'String. collapse_local_serp replaces each element the selector finds with one treated result. Any other action is skipped with a warning.',
-            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind.',
+            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind. On Google, business_panel (the full-width single-business panel) and business_panel_narrow (the single-business panel in the right column) have defaults for every other parameter, which the action\'s own values replace; fields are replaced one name at a time.',
             selector: 'CSS selector string. Finds the elements to treat, usually a class added by a page_manipulation add_class rule. Used when selectors has no entry for the site.',
             selectors: 'Object of CSS selector strings keyed by site identifier, such as google. Takes the place of selector on that site.',
-            placement: 'String, default in_place. in_place puts the treated result where the element was; top_of_results puts it first in the results column.',
-            title: 'Template string, default empty. The treated result\'s title, with tokens such as {{query}} and {{<field>}}.',
-            snippet: 'Array of template strings, default none. Each becomes one line of the treated result\'s snippet.',
-            breadcrumb: 'String, default empty. The path shown after https://www.google.com › in the treated result\'s URL line.',
-            link: 'CSS selector string, default none. The element inside the treated element whose href is the treated result\'s destination.',
-            fields: 'Object of CSS selector strings keyed by token name. {{<name>}} in a template is the text of the element the selector finds inside the treated element, or nothing when none matches.',
+            placement: 'String, default in_place (top_of_results for business_panel_narrow). in_place puts the treated result where the element was; top_of_results puts it first in the results column.',
+            title: 'Template string, default empty ({{name}} - {{subtitle}} for business_panel and business_panel_narrow). The treated result\'s title, with tokens such as {{query}} and {{<field>}}.',
+            snippet: 'Array of template strings, default none ({{address}}. {{hours}} and {{rating}} for business_panel and business_panel_narrow). Each becomes one line of the treated result\'s snippet.',
+            breadcrumb: 'String, default empty (Maps for business_panel and business_panel_narrow). The path shown after https://www.google.com › in the treated result\'s URL line.',
+            link: 'CSS selector string, default none (the Places link, a[href^="/maps/place/"], for business_panel and business_panel_narrow). The first match inside the treated element, then inside each part, whose href is the treated result\'s destination.',
+            fields: 'Object of CSS selector strings keyed by token name. {{<name>}} in a template is the text of the first element the selector finds inside the treated element, then inside each part, or nothing when none matches. The rating field is different: every element its selector matches in the first place that has a match is copied into the line as it is, so stars look as the page draws them. Google defaults for business_panel and business_panel_narrow: name, subtitle (category and location), address, hours and rating.',
             items: 'CSS selector string, default none. Finds the rows inside the treated element that {{placelist:N}} lists.',
-            image: 'String, default none. The treated result\'s image: first for the first image inside the element, an image URL, or extension:<name> for an image the module ships.',
-            icon: 'String, default none. The treated result\'s site icon: an image URL, or extension:<name> for an image the module ships, such as extension:map-pin.'
+            image: 'String, default none (first for business_panel and business_panel_narrow). The treated result\'s image: first for the first image inside the element, then inside each part, an image URL, or extension:<name> for an image the module ships.',
+            icon: 'String, default none. The treated result\'s site icon: an image URL, or extension:<name> for an image the module ships, such as extension:map-pin.',
+            parts: 'Array of CSS selector strings, default none. Each finds, anywhere in the page, other pieces of the same element, such as the media block and right-column blocks of a business panel. Fields, link and image are looked up in the element first, then in each part in order. Parts are removed with the element when the treated result is written, and kept when it is not. A part selector should exclude anything that holds an ad, for example with :not(:has(a[href^="/aclk"])), so a sponsored tile is never removed. Google defaults: the panel\'s media block and its right-column blocks for business_panel, the right-column blocks for business_panel_narrow.'
           }]
         }],
         wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done when every action has found its elements or the wait has ended.'

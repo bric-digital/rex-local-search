@@ -25,6 +25,12 @@ Each page was scrubbed before it was saved here:
 
 The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-square.html`.
 
+`variants/` holds copies changed for one test each:
+
+- `joes-pizza-nyc-times-square-ad-beside-panel.html`: the sponsored tile from the right column of `seaworld-san-diego.html` added to the right column, beside the panel's container.
+- `joes-pizza-nyc-times-square-ad-inside-panel.html`: the same tile added inside the panel's container, before its first block, as Google placed it on `seaworld-san-diego.html`.
+- `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
+
 `late/seaworld-san-diego.html` is `seaworld-san-diego.html` with a script added that takes out the first result block and puts it back 500 ms after the page loads.
 
 The location line in each page is at ZIP code and city level (the words are made up, the ZIP code and state are kept). A page with a sponsored row inside a pack is still to come.

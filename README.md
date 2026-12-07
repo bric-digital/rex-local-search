@@ -23,6 +23,43 @@ The values shown are Google's defaults. `pack` finds the local pack, `pack_rows`
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
 
+## Single-business panels
+
+rex-page-manipulation tags the panels with `add_class` rules, and rex-local-search replaces each tagged panel with one treated result. rex-page-manipulation has no defaults of its own, so the configuration carries these rules:
+
+```json
+"page_manipulation": {
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"])", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"])", "class_name": "rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+},
+"local_search": {
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" },
+        { "action": "collapse_local_serp", "kind": "business_panel_narrow", "selector": ".rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+}
+```
+
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+
+- `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
+- `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
+- `breadcrumb`: `Maps`; `link`: the panel's Places link; `image`: the first image in the panel.
+- `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
+- `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.
