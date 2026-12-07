@@ -60,6 +60,24 @@ The first rule tags the header of the full-width panel at the top of the main co
 - `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
 - `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
 
+## Hotels pack
+
+The main hotels pack, with the "Hotels" heading, dates, prices and booking, is tagged and treated the same way:
+
+```json
+{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has(a[href^=\"/aclk\"]))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
+{ "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
+```
+
+The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or a block that holds an ad. The `hotels` kind supplies:
+
+- `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
+- `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.
+- `breadcrumb`: `Hotels`; `link`: the pack's "See more" link; `image`: the first image in the pack, the first hotel's; `placement`: `in_place`.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.

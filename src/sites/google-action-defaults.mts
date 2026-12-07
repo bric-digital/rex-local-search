@@ -14,6 +14,8 @@ const PANEL_FIELDS = {
   hours: '[data-md="1005"] > div > div > [role="button"][aria-expanded="false"]'
 }
 
+const HOTEL_ROWS = 'a[data-lat][data-index]'
+
 const PANEL_TEMPLATES:Partial<REXLocalSearchCollapseAction> = {
   title: '{{name}} - {{subtitle}}',
   snippet: ['{{address}}. {{hours}}', '{{rating}}'],
@@ -42,6 +44,18 @@ const GOOGLE_ACTION_DEFAULTS:{[kind:string]: Partial<REXLocalSearchCollapseActio
       rating: '[data-attrid="subtitle"] > :nth-child(-n+3)'
     },
     parts: [RIGHT_COLUMN_PANEL_BLOCKS]
+  },
+  hotels: {
+    placement: 'in_place',
+    title: 'Hotels in {{heading}}',
+    snippet: ['{{placelist:3}}'],
+    items: HOTEL_ROWS,
+    fields: {
+      heading: '[role="heading"]'
+    },
+    breadcrumb: 'Hotels',
+    link: `div:has(> div ${HOTEL_ROWS}) + div > a[href^="/travel/search"]`,
+    image: 'first'
   }
 }
 

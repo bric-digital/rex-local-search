@@ -1,0 +1,161 @@
+import { test, expect } from './fixtures.js'
+import { loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
+
+const HOTELS_PAGE = { name: 'hotels-in-new-york', query: 'hotels in new york' }
+
+const SPONSORED_BLOCK_PAGE = { name: 'variants/hotels-in-new-york-sponsored-block', query: 'hotels in new york' }
+
+const HOTELS_PACK = '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso)):not(:has(a[href^="/aclk"]))'
+
+const HOTEL_ROWS = 'a[data-lat][data-index]'
+
+const HOTELS_LABEL = 'Hotels'
+
+const SPONSORED_BLOCK = '[role="main"] > div:has(a[href^="/aclk"])'
+
+const MORE_HOTELS_BLOCK = '#rso div[data-rpos]:has(a[data-lat])'
+
+const AI_OVERVIEW = 'section:has(strong:text-is("AI Overview"))'
+
+const CARD = '.rex-local-search-collapsed'
+
+const SNIPPET = `${CARD} [data-sncf="1"]`
+
+function setTreatment(serviceWorker, enabled, actionValues) {
+  return setConfiguration(serviceWorker, (configuration) => {
+    configuration.page_manipulation.page_elements = [{
+      base_url: 'https://www.google.com/search',
+      actions: [{ selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }]
+    }]
+    configuration.local_search.enabled = enabled
+    configuration.local_search.page_elements = [{
+      base_url: 'https://www.google.com/search',
+      actions: [{ action: 'collapse_local_serp', kind: 'hotels', selector: '.rex-serp-hotel-pack', ...actionValues }]
+    }]
+  })
+}
+
+function readPackBeforeTreatment(page) {
+  return page.evaluate(({ packSelector, rowsSelector }) => {
+    const pack = document.querySelector(packSelector)
+    const seeMore = [...pack.querySelectorAll('a')].find((link) => link.textContent.trim() === 'See more')
+
+    return {
+      heading: pack.querySelector('[role="heading"]').textContent.trim(),
+      firstRowName: pack.querySelector(rowsSelector).innerText.split('\n')[0].trim(),
+      seeMoreLink: seeMore.getAttribute('href')
+    }
+  }, { packSelector: HOTELS_PACK, rowsSelector: HOTEL_ROWS })
+}
+
+async function treatPage(page, serviceWorker, { name, query }, actionValues) {
+  await setTreatment(serviceWorker, false, actionValues)
+
+  await loadDeckPage(page, serviceWorker, name, query)
+
+  const before = await readPackBeforeTreatment(page)
+
+  await setTreatment(serviceWorker, true, actionValues)
+
+  await page.reload()
+  await waitForDone(page)
+
+  await expect(page.locator(CARD)).toHaveCount(1)
+
+  return before
+}
+
+async function snapshotsBeforeAndAfter(page, serviceWorker, { name, query }, selectors) {
+  await setTreatment(serviceWorker, false, {})
+
+  await loadDeckPage(page, serviceWorker, name, query)
+
+  const before = []
+
+  for (const selector of selectors) {
+    before.push(await untouchedSnapshot(page, selector))
+  }
+
+  await setTreatment(serviceWorker, true, {})
+
+  await page.reload()
+  await waitForDone(page)
+
+  await expect(page.locator(`${CARD}[data-rex-local-search-kind="hotels"]`)).toHaveCount(1)
+
+  const after = []
+
+  for (const selector of selectors) {
+    after.push(await untouchedSnapshot(page, selector))
+  }
+
+  return { before, after }
+}
+
+async function comesBefore(page, firstSelector, secondSelector) {
+  const second = await page.locator(secondSelector).first().elementHandle()
+
+  return page.locator(firstSelector).first().evaluate((first, secondElement) => {
+    return (first.compareDocumentPosition(secondElement) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  }, second)
+}
+
+test.describe('REX Local Search hotels pack', () => {
+  test('the hotels pack becomes one result in its place', async ({ page, serviceWorker }) => {
+    await treatPage(page, serviceWorker, HOTELS_PAGE, {})
+
+    await expect(page.locator(`${CARD}[data-rex-local-search-kind="hotels"]`)).toHaveCount(1)
+    await expect(page.locator(HOTELS_PACK)).toHaveCount(0)
+    await expect(page.locator(`${HOTEL_ROWS}:not(#rso *)`)).toHaveCount(0)
+    await expect(page.locator(`#rso > :first-child${CARD}`)).toHaveCount(1)
+  })
+
+  test('only the main pack is treated', async ({ page, serviceWorker }) => {
+    const { before, after } = await snapshotsBeforeAndAfter(page, serviceWorker, HOTELS_PAGE, [AI_OVERVIEW, MORE_HOTELS_BLOCK])
+
+    for (const snapshot of before) {
+      expect(snapshot.length).toBe(1)
+      expect(snapshot[0].visible).toBe(true)
+    }
+
+    expect(after).toEqual(before)
+    expect(await comesBefore(page, AI_OVERVIEW, MORE_HOTELS_BLOCK)).toBe(true)
+  })
+
+  test('a hotels block that holds an ad is not treated', async ({ page, serviceWorker }) => {
+    const { before, after } = await snapshotsBeforeAndAfter(page, serviceWorker, SPONSORED_BLOCK_PAGE, [SPONSORED_BLOCK])
+
+    expect(before[0].length).toBe(1)
+    expect(before[0][0].visible).toBe(true)
+
+    expect(after).toEqual(before)
+    expect(await comesBefore(page, SPONSORED_BLOCK, CARD)).toBe(true)
+  })
+
+  test('the title uses the heading location as printed', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, HOTELS_PAGE, { title: 'X {{heading}}' })
+
+    expect(before.heading.startsWith(HOTELS_LABEL)).toBe(true)
+
+    const location = before.heading.slice(HOTELS_LABEL.length).replace(/^[\s|]+/, '')
+
+    expect(location).not.toBe('')
+
+    await expect(page.locator(`${CARD} h3`).first()).toHaveText(`X ${location}`)
+  })
+
+  test('the snippet lists hotels with the first bold', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, HOTELS_PAGE, {})
+
+    const bold = page.locator(`${SNIPPET} b`)
+
+    await expect(bold).toHaveCount(1)
+    await expect(bold).toHaveText(before.firstRowName)
+  })
+
+  test('the link is See more', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, HOTELS_PAGE, {})
+
+    await expect(page.locator(`${CARD} a`).first()).toHaveAttribute('href', before.seeMoreLink)
+  })
+})

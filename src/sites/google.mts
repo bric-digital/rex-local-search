@@ -56,6 +56,10 @@ const FIRST_IMAGE = 'first'
 
 const COPIED_FIELD = 'rating'
 
+const HEADING_FIELD = 'heading'
+
+const HEADING_LABEL_PATTERN = /^\S+[\s|:·-]*/
+
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
 
@@ -386,10 +390,18 @@ export class GoogleLocalSite extends LocalSearchSite {
     if (fieldSelector !== undefined) {
       const text = this.firstMatch(scopes, fieldSelector)?.textContent?.trim() ?? ''
 
+      if (name === HEADING_FIELD) {
+        return [{ text: this.textAfterLabel(text), bold: false }]
+      }
+
       return [{ text: text, bold: false }]
     }
 
     return this.templateValue(name, argument, element)
+  }
+
+  textAfterLabel(heading:string):string {
+    return heading.replace(HEADING_LABEL_PATTERN, '')
   }
 
   actionLink(scopes:HTMLElement[], linkSelector:string|undefined):string {
