@@ -8,6 +8,10 @@ export function runsText(runs: TextRun[]): string {
   return runs.map((run) => run.text).join('')
 }
 
+function isEmptyValue(runs: TextRun[]): boolean {
+  return runsText(runs).trim() === ''
+}
+
 function literalRun(text: string): TextRun[] {
   if (text === '') {
     return []
@@ -41,17 +45,18 @@ export function renderTemplate(template: string, valueOf: TemplateValueSource): 
   }
 
   const literalKept = literals.map(() => true)
-  const lastTokenIndex = values.length - 1
 
   values.forEach((value, tokenIndex) => {
-    if (runsText(value).trim() !== '') {
+    if (isEmptyValue(value) === false) {
       return
     }
 
-    if (tokenIndex === lastTokenIndex) {
-      literalKept[tokenIndex] = false
-    } else {
+    const laterValues = values.slice(tokenIndex + 1)
+
+    if (laterValues.some((later) => isEmptyValue(later) === false)) {
       literalKept[tokenIndex + 1] = false
+    } else {
+      literalKept[tokenIndex] = false
     }
   })
 
@@ -64,7 +69,7 @@ export function renderTemplate(template: string, valueOf: TemplateValueSource): 
 
     const value = values[literalIndex]
 
-    if (value !== undefined && runsText(value).trim() !== '') {
+    if (value !== undefined && isEmptyValue(value) === false) {
       runs.push(...value)
     }
   })

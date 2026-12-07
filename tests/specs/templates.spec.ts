@@ -34,6 +34,12 @@ test.describe('Template rendering', () => {
     expect(nameOnly.text).toEqual('Name')
   })
 
+  test('drops separators before several empty tokens at the end', async ({ serviceWorker }) => {
+    const result = await render(serviceWorker, '{{a}}. {{b}}. {{c}}', { a: plain('A'), b: [], c: [] })
+
+    expect(result.text).toEqual('A')
+  })
+
   test('keeps bold runs', async ({ serviceWorker }) => {
     const result = await render(serviceWorker, '{{a}}', { a: [{ text: 'A', bold: true }, { text: '. 4.5', bold: false }] })
 
