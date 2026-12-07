@@ -110,12 +110,27 @@ test.describe('REX Local Search collapse actions on tagged elements', () => {
     expect(elapsedMs).toBeLessThan(1500 + 1500)
   })
 
-  test('a late element is treated', async ({ page, serviceWorker }) => {
+  test('a page without the tagged element is done once the tagging has run, well before the wait ends', async ({ page, serviceWorker }) => {
+    await setActions(serviceWorker, [TEST_ACTION], (localSearch) => {
+      localSearch.wait_ms = 8000
+    })
+
+    const startMs = Date.now()
+
+    await loadAndWait(page, serviceWorker, NO_PANEL_PAGE)
+
+    expect(Date.now() - startMs).toBeLessThan(3000)
+  })
+
+  test('an element added after the tagging has run stays as it is', async ({ page, serviceWorker }) => {
     await setActions(serviceWorker, [TEST_ACTION])
 
     await loadAndWait(page, serviceWorker, LATE_PANEL_PAGE)
 
-    await expectTreated(page)
+    await expect(page.locator(TARGET)).toHaveCount(1)
+    await page.waitForTimeout(1000)
+
+    await expectUntouched(page)
   })
 
   test('an element matched by two actions is treated once', async ({ page, serviceWorker }) => {

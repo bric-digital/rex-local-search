@@ -7,6 +7,8 @@ const COLLAPSE_ACTION = 'collapse_local_serp'
 
 const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
 
+const TAGGING_DONE_CLASS = 'rex-page-manipulation-done'
+
 export function actionSelector(action:REXLocalSearchCollapseAction, engine:string):string|null {
   if (action.selectors !== undefined && action.selectors[engine] !== undefined) {
     return action.selectors[engine]
@@ -21,6 +23,10 @@ export function actionSelector(action:REXLocalSearchCollapseAction, engine:strin
 
 function matchingElements(selector:string):HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(selector)]
+}
+
+function taggingIsDone():boolean {
+  return document.documentElement.classList.contains(TAGGING_DONE_CLASS)
 }
 
 function isValidSelector(selector:string):boolean {
@@ -45,7 +51,7 @@ export function waitForElements(selector:string, deadlineMs:number):Promise<HTML
 
     const currentMatches = matchingElements(selector)
 
-    if (currentMatches.length > 0) {
+    if (currentMatches.length > 0 || taggingIsDone()) {
       resolve(currentMatches)
 
       return
@@ -64,7 +70,7 @@ export function waitForElements(selector:string, deadlineMs:number):Promise<HTML
     const observer = new MutationObserver(() => {
       const matches = matchingElements(selector)
 
-      if (matches.length > 0) {
+      if (matches.length > 0 || taggingIsDone()) {
         observer.disconnect()
         window.clearTimeout(deadlineTimeout)
 

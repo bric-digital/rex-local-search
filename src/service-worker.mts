@@ -68,7 +68,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
             parts: 'Array of CSS selector strings, default none. Each finds, anywhere in the page, other pieces of the same element, such as the media block and right-column blocks of a business panel. Fields, link and image are looked up in the element first, then in each part in order. Parts are removed with the element when the treated result is written, and kept when it is not. A part selector should exclude a standalone sponsored tile, as the Google right-column defaults do by leaving out any block that holds an ad marker. Google defaults: the panel\'s media block and its right-column blocks for business_panel, the right-column blocks for business_panel_narrow.'
           }]
         }],
-        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done, and its record sent, when every action has found its elements or the wait has ended, so a page without the elements waits the whole time.'
+        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done, and its record sent, when every action has found its elements, rex-page-manipulation has marked the page with rex-page-manipulation-done, or the wait has ended.'
       }
     }
   }
