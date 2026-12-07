@@ -32,6 +32,11 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 - `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
 - `hotels-in-new-york-sponsored-block.html`: a copy of the "More hotels" block added above the main hotels pack, with its heading changed to "Sponsored Hotels" and its first `/travel/search` link pointed at `/aclk`. The saved page has no sponsored hotels carousel, so this stands in for one.
 
+`target/` holds copies for the swap tests. In each, the result with `data-rpos="10"` has every link and the start of each `cite` pointed at `https://WWW.Example-Reviews.com/biz/1`, an example domain written in mixed case:
+
+- `coffee-near-me.html`, `seaworld-san-diego.html`, `joes-pizza-nyc-times-square.html` and `hotels-in-new-york.html`: copies of the pages of the same name.
+- `seaworld-san-diego-with-pack.html`: `target/seaworld-san-diego.html` with the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="4"`.
+
 `late/seaworld-san-diego.html` is `seaworld-san-diego.html` with a script added that takes out the first result block and puts it back 500 ms after the page loads.
 
 The location line in each page is at ZIP code and city level (the words are made up, the ZIP code and state are kept). A page with a sponsored row inside a pack is still to come.

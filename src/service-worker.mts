@@ -53,7 +53,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
           base_url: 'String. The actions apply on pages whose URL contains this text, compared case-insensitively.',
           actions: [{
             action: 'String. collapse_local_serp replaces each element the selector finds with one treated result. Any other action is skipped with a warning.',
-            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind. On Google, business_panel (the full-width single-business panel), business_panel_narrow (the single-business panel in the right column) and hotels (the main hotels pack) have defaults for every other parameter, which the action\'s own values replace; fields are replaced one name at a time.',
+            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind and listed in the kinds field of the local-search-variant record. On Google, business_panel (the full-width single-business panel), business_panel_narrow (the single-business panel in the right column) and hotels (the main hotels pack) have defaults for every other parameter, which the action\'s own values replace; fields are replaced one name at a time.',
             selector: 'CSS selector string. Finds the elements to treat, usually a class added by a page_manipulation add_class rule. Used when selectors has no entry for the site.',
             selectors: 'Object of CSS selector strings keyed by site identifier, such as google. Takes the place of selector on that site.',
             placement: 'String, default in_place (top_of_results for business_panel_narrow). in_place puts the treated result where the element was; top_of_results puts it first in the results column.',
@@ -68,7 +68,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
             parts: 'Array of CSS selector strings, default none. Each finds, anywhere in the page, other pieces of the same element, such as the media block and right-column blocks of a business panel. Fields, link and image are looked up in the element first, then in each part in order. Parts are removed with the element when the treated result is written, and kept when it is not. A part selector should exclude anything that holds an ad, for example with :not(:has(a[href^="/aclk"])), so a sponsored tile is never removed. Google defaults: the panel\'s media block and its right-column blocks for business_panel, the right-column blocks for business_panel_narrow.'
           }]
         }],
-        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done when every action has found its elements or the wait has ended.'
+        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done, and its record sent, when every action has found its elements or the wait has ended, so a page without the elements waits the whole time.'
       }
     }
   }

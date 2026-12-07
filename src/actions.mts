@@ -5,7 +5,7 @@ export const DEFAULT_WAIT_MS = 1000
 
 const COLLAPSE_ACTION = 'collapse_local_serp'
 
-const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
+export const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
 
 export function actionSelector(action:REXLocalSearchCollapseAction, engine:string):string|null {
   if (action.selectors !== undefined && action.selectors[engine] !== undefined) {

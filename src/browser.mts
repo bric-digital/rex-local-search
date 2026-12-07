@@ -17,11 +17,23 @@ import {
   LocalSearchSite
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
-import { DEFAULT_WAIT_MS, runActions } from './actions.mjs'
+import { DEFAULT_WAIT_MS, TREATED_ATTRIBUTE, runActions } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
+}
+
+function cardKinds():string[] {
+  const cards = document.querySelectorAll<HTMLElement>('.rex-local-search-collapsed')
+
+  return [...cards].map((card) => card.getAttribute('data-rex-local-search-kind') ?? '')
+}
+
+function foundKinds(site:LocalSearchSite):string[] {
+  const found = document.querySelectorAll<HTMLElement>(`.rex-local-search-widget, [${TREATED_ATTRIBUTE}]`)
+
+  return [...found].map((element) => element.getAttribute(TREATED_ATTRIBUTE) ?? site.packKind(element))
 }
 
 class LocalSearchModule extends REXClientModule {
@@ -153,11 +165,11 @@ class LocalSearchModule extends REXClientModule {
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
         if (assignment.record_only === true) {
-          return site.detectPack(config).then((packFound) => {
+          return site.detectPack(config).then(() => {
             return this.runPageActions(site, false).then(() => {
               this.markDone()
 
-              return this.recordVariant(identifier, packFound, variant, 'none')
+              return this.recordVariant(identifier, foundKinds(site), variant, 'none')
             })
           })
         }
@@ -168,13 +180,15 @@ class LocalSearchModule extends REXClientModule {
           variantConfig.manipulations = variant.manipulations
         }
 
-        return site.detectElements(variantConfig).then((packFound) => {
+        return site.detectElements(variantConfig).then(() => {
           return this.runPageActions(site, true).then(() => {
-            const applied = this.reorder(site, packFound, variant)
+            const kinds = cardKinds()
+
+            const applied = this.reorder(site, kinds.length > 0, variant)
 
             this.markDone()
 
-            return this.recordVariant(identifier, packFound, variant, applied)
+            return this.recordVariant(identifier, kinds, variant, applied)
           })
         })
       })
@@ -259,10 +273,12 @@ class LocalSearchModule extends REXClientModule {
     return 'collapse_fallback'
   }
 
-  recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
+  recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
     const nowMs = Date.now()
 
-    const payload:{[key:string]: string|boolean} = {
+    const packFound = kinds.length > 0
+
+    const payload:{[key:string]: string|boolean|string[]} = {
       url: window.location.href,
       pack_found: packFound
     }
@@ -273,6 +289,7 @@ class LocalSearchModule extends REXClientModule {
       }
 
       payload.applied = applied
+      payload.kinds = kinds
     }
 
     const persistMessage:REXPersistentEventMessage = {

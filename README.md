@@ -23,6 +23,39 @@ The values shown are Google's defaults. `pack` finds the local pack, `pack_rows`
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
 
+## Page elements
+
+Besides the local pack, the module treats elements that `page_elements` rules name. Each rule has a `base_url` and a list of `actions`; a rule applies on pages whose address contains `base_url`, compared case-insensitively.
+
+```json
+"local_search": {
+  "wait_ms": 1000,
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" }
+      ]
+    }
+  ]
+}
+```
+
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`.
+
+The other parameters, with their defaults when the kind supplies none:
+
+- `placement`: `in_place` puts the treated result where the element was; `top_of_results` puts it first in the results column. Default `in_place`.
+- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty.
+- `fields`: CSS selectors keyed by token name; `{{<name>}}` is the text of the first match. `items`: the rows `{{placelist:N}}` lists. Default none.
+- `link`: a CSS selector for the link whose `href` the treated result uses. Default none.
+- `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
+- `parts`: CSS selectors for other pieces of the same element, looked up after the element and removed with it. Default none.
+
+On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is found by the site's `pack` selector and treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+
+`wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something. On a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer.
+
 ## Single-business panels
 
 rex-page-manipulation tags the panels with `add_class` rules, and rex-local-search replaces each tagged panel with one treated result. rex-page-manipulation has no defaults of its own, so the configuration carries these rules:
@@ -122,7 +155,7 @@ Each variant has an `id`, a `weight` and its own `manipulations`, which replace 
 
 A variant is chosen from a hash of the participant identifier and the normalized query (lowercase, trimmed, whitespace collapsed), so the same participant gets the same variant for the same query on every visit, and different participants are assigned independently.
 
-`reorder.target_websites` lists domains. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.
+`reorder.target_websites` lists domains. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.
 
 ### Record only
 
@@ -135,7 +168,8 @@ The module acts only on web results pages: on Google, `/search` with a `q` param
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
 - `url`: the results page address.
-- `pack_found`: whether the page had a local pack.
+- `pack_found`: whether the page had at least one treated result, of any kind: a local pack or an element a `page_elements` action treated. On a record-only page, whether at least one such element was found.
+- `kinds`: the kind of each treated result, in page order before any reorder, such as `["business_panel", "places"]`. On a record-only page, the kind of each element found. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
 - `applied`: present only when `pack_found` is true.
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.
@@ -147,6 +181,6 @@ Without a participant identifier no variant is assigned, a warning is logged, th
 
 ## Done marker
 
-When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, as soon as a page has no pack or is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
+When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, when a page has no pack and its `page_elements` actions have waited out `wait_ms`, as soon as a page is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
 
 A page can be kept hidden until then with rex-page-manipulation's `obscure_page`, using `"wait_for": "html.rex-local-search-done"`, and its `delay` as the longest wait.

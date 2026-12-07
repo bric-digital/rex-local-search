@@ -227,6 +227,10 @@ export class LocalSearchSite {
     return null
   }
 
+  packKind(pack:HTMLElement):string { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return 'local_pack'
+  }
+
   swapWithTargetResult(targetWebsites:string[]):boolean {
     const card = document.querySelector<HTMLElement>('.rex-local-search-collapsed')
 
