@@ -220,3 +220,9 @@ export class LocalSearchSite {
     return true
   }
 }
+export interface TextRun {
+  text: string
+  bold: boolean
+}
+
+export type SnippetLine = TextRun[]
