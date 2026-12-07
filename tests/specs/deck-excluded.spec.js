@@ -7,55 +7,50 @@ const TEST_IDENTIFIER = 'rex-local-search-test'
 
 const AI_OVERVIEW = 'section:has(strong:text-is("AI Overview"))'
 
+const PACK_LABEL = 'div[aria-label*=" Location results for "]'
+
 const EXCLUDED_ELEMENTS = [
   {
     title: 'top sights and top experiences stay',
     name: 'things-to-do-in-nyc',
     query: 'things to do in nyc',
-    selector: 'div[data-rpos]:has([role="heading"]:has-text("Top sights"))',
-    kindNames: ['top_sights', 'top_experiences']
+    selector: 'div[data-rpos]:has([role="heading"]:has-text("Top sights"))'
   },
   {
     title: 'the directions panel stays',
     name: 'boston-to-cambridge-directions',
     query: 'boston to cambridge directions',
-    selector: '#rso > div:has(div[aria-label^="Directions"])',
-    kindNames: ['directions']
+    selector: '#rso > div:has(div[aria-label^="Directions"])'
   },
   {
     title: 'the standalone AI Overview stays',
     name: 'restaurants-near-me',
     query: 'restaurants near me',
-    selector: AI_OVERVIEW,
-    kindNames: ['ai_overview']
+    selector: AI_OVERVIEW
   },
   {
     title: 'the AI Overview after People also ask stays',
     name: 'joes-pizza-nyc-times-square',
     query: 'joes pizza nyc times square',
-    selector: `#rso ${AI_OVERVIEW}`,
-    kindNames: ['ai_overview']
+    selector: `#rso ${AI_OVERVIEW}`
   },
   {
     title: 'People also ask stays',
     name: 'starbucks-near-me',
     query: 'starbucks near me',
-    selector: 'div[data-rpos]:has(span[role="heading"]:has-text("People also ask"))',
-    kindNames: ['people_also_ask']
+    selector: 'div[data-rpos]:has(span[role="heading"]:has-text("People also ask"))'
   },
   {
     title: 'the standalone sponsored tile stays',
     name: 'plumber-near-me',
     query: 'plumber near me',
-    selector: 'div[role="region"][aria-label="Ads"]',
-    kindNames: ['sponsored']
+    selector: 'div[role="region"][aria-label="Ads"]'
   },
   {
     title: 'the hotels page AI Overview stays',
     name: 'hotels-in-new-york',
     query: 'hotels in new york',
-    selector: AI_OVERVIEW,
-    kindNames: ['ai_overview']
+    selector: AI_OVERVIEW
   }
 ]
 
@@ -86,6 +81,12 @@ function activateSwapVariant(serviceWorker) {
   })
 }
 
+function packKindsOnPage(page) {
+  return page.locator(PACK_LABEL).evaluateAll((packs) => {
+    return packs.map((pack) => pack.getAttribute('aria-label').split(':')[0].trim().toLowerCase())
+  })
+}
+
 function setModuleEnabled(serviceWorker, enabled) {
   return setConfiguration(serviceWorker, (configuration) => {
     configuration.local_search.enabled = enabled
@@ -93,7 +94,7 @@ function setModuleEnabled(serviceWorker, enabled) {
 }
 
 test.describe('REX Local Search excluded elements', () => {
-  for (const { title, name, query, selector, kindNames } of EXCLUDED_ELEMENTS) {
+  for (const { title, name, query, selector } of EXCLUDED_ELEMENTS) {
     test(title, async ({ page, serviceWorker }) => {
       await setIdentifier(serviceWorker, TEST_IDENTIFIER)
       await setModuleEnabled(serviceWorker, false)
@@ -105,6 +106,8 @@ test.describe('REX Local Search excluded elements', () => {
       expect(before.length).toBeGreaterThan(0)
       expect(before.every((element) => element.visible)).toBe(true)
 
+      const packKinds = await packKindsOnPage(page)
+
       await setModuleEnabled(serviceWorker, true)
       await activateSwapVariant(serviceWorker)
 
@@ -113,17 +116,14 @@ test.describe('REX Local Search excluded elements', () => {
 
       await expect.poll(() => localSearchRecords(serviceWorker).then((records) => records.filter((record) => record.name === 'local-search-variant').length), { timeout: 15000 }).toBe(1)
 
+      const records = await localSearchRecords(serviceWorker)
+      const record = records.find((entry) => entry.name === 'local-search-variant')
+
+      expect(record.kinds ?? []).toEqual(packKinds)
+
       const after = await untouchedSnapshot(page, selector)
 
       expect(after).toEqual(before)
-
-      const records = await localSearchRecords(serviceWorker)
-
-      for (const record of records.filter((entry) => entry.name === 'local-search-variant')) {
-        for (const kindName of kindNames) {
-          expect(record.kinds ?? []).not.toContain(kindName)
-        }
-      }
     })
   }
 })
