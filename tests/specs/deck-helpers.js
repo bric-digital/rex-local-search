@@ -36,3 +36,11 @@ export async function waitForDone(page) {
 export function localSearchRecords(serviceWorker) {
   return serviceWorker.evaluate(() => self.loggedEvents.filter((event) => event.name.startsWith('local-search')))
 }
+
+export function untouchedSnapshot(page, selector) {
+  return page.locator(selector).evaluateAll((elements) => {
+    return elements.map((element) => {
+      return { text: element.innerText, visible: element.getClientRects().length > 0 }
+    })
+  })
+}
