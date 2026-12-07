@@ -1,7 +1,9 @@
 import { test, expect } from './fixtures.js'
-import { AD_MARKERS, HOTELS_BLOCK, HOTELS_PACK, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
+import { AD_MARKERS, HOTELS_BLOCK, HOTELS_IN_RESULTS_BLOCK, HOTELS_IN_RESULTS_PACK, HOTELS_PACK, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
 
 const HOTELS_PAGE = { name: 'hotels-in-new-york', query: 'hotels in new york' }
+
+const IN_RESULTS_PAGE = { name: 'hotels-near-madison-square-garden', query: 'hotels new york city near madison square garden' }
 
 const SPONSORED_BLOCK_PAGES = [
   { name: 'variants/hotels-in-new-york-sponsored-block', query: 'hotels in new york', marked: 'an ad-click link' },
@@ -31,7 +33,10 @@ function setTreatment(serviceWorker, enabled, actionValues) {
   return setConfiguration(serviceWorker, (configuration) => {
     configuration.page_manipulation.page_elements = [{
       base_url: 'https://www.google.com/search',
-      actions: [{ selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }]
+      actions: [
+        { selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' },
+        { selector: HOTELS_IN_RESULTS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }
+      ]
     }]
     configuration.local_search.enabled = enabled
     configuration.local_search.page_elements = [{
@@ -41,7 +46,7 @@ function setTreatment(serviceWorker, enabled, actionValues) {
   })
 }
 
-function readPackBeforeTreatment(page) {
+function readPackBeforeTreatment(page, packSelector) {
   return page.evaluate(({ packSelector, rowsSelector }) => {
     const pack = document.querySelector(packSelector)
     const seeMore = [...pack.querySelectorAll('a')].find((link) => link.textContent.trim() === 'See more')
@@ -51,15 +56,15 @@ function readPackBeforeTreatment(page) {
       firstRowName: pack.querySelector(rowsSelector).innerText.split('\n')[0].trim(),
       seeMoreLink: seeMore.getAttribute('href')
     }
-  }, { packSelector: HOTELS_BLOCK, rowsSelector: HOTEL_ROWS })
+  }, { packSelector: packSelector, rowsSelector: HOTEL_ROWS })
 }
 
-async function treatPage(page, serviceWorker, { name, query }, actionValues) {
+async function treatPage(page, serviceWorker, { name, query }, actionValues, packSelector = HOTELS_BLOCK) {
   await setTreatment(serviceWorker, false, actionValues)
 
   await loadDeckPage(page, serviceWorker, name, query)
 
-  const before = await readPackBeforeTreatment(page)
+  const before = await readPackBeforeTreatment(page, packSelector)
 
   await setTreatment(serviceWorker, true, actionValues)
 
@@ -186,5 +191,34 @@ test.describe('REX Local Search hotels pack', () => {
     const before = await treatPage(page, serviceWorker, HOTELS_PAGE, {})
 
     await expect(page.locator(`${CARD} a`).first()).toHaveAttribute('href', before.seeMoreLink)
+  })
+
+  test('a hotels pack inside the results list is treated when it is the only hotels pack', async ({ page, serviceWorker }) => {
+    await setTreatment(serviceWorker, false, {})
+
+    await loadDeckPage(page, serviceWorker, IN_RESULTS_PAGE.name, IN_RESULTS_PAGE.query)
+
+    await expect(page.locator(HOTELS_BLOCK)).toHaveCount(0)
+    await expect(page.locator(HOTELS_IN_RESULTS_BLOCK)).toHaveCount(1)
+
+    const moreHotelsBefore = await untouchedSnapshot(page, `${MORE_HOTELS_BLOCK}:not(${HOTELS_IN_RESULTS_BLOCK})`)
+
+    expect(moreHotelsBefore.length).toBeGreaterThan(0)
+
+    const before = await treatPage(page, serviceWorker, IN_RESULTS_PAGE, {}, HOTELS_IN_RESULTS_BLOCK)
+    const location = before.heading.slice(HOTELS_LABEL.length).replace(/^[\s|]+/, '')
+
+    await expect(page.locator(`${CARD}[data-rex-local-search-kind="hotels"]`)).toHaveCount(1)
+    await expect(page.locator(HOTELS_IN_RESULTS_BLOCK)).toHaveCount(0)
+    await expect(page.locator(`${CARD} h3`).first()).toHaveText(`Hotels in ${location}`)
+    await expect(page.locator(`${CARD} a`).first()).toHaveAttribute('href', before.seeMoreLink)
+
+    expect(await untouchedSnapshot(page, `${MORE_HOTELS_BLOCK}:not(${HOTELS_IN_RESULTS_BLOCK})`)).toEqual(moreHotelsBefore)
+  })
+
+  test('a hotels pack inside the results list is not treated when a main pack sits above the results', async ({ page, serviceWorker }) => {
+    await treatPage(page, serviceWorker, HOTELS_PAGE, {})
+
+    await expect(page.locator(`${CARD}[data-rex-local-search-kind="hotels"]`)).toHaveCount(1)
   })
 })

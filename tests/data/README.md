@@ -22,6 +22,9 @@ Each page was scrubbed before it was saved here:
 | `boston-to-cambridge-directions.html` | Directions panel |
 | `plumber-near-me.html` | Standalone sponsored local services tile above a "Businesses" pack |
 | `restaurants-near-me.html` | "Places" pack and a standalone AI Overview |
+| `plumbers-naperville.html` | "Businesses" pack with a sponsored row inside it |
+| `personal-injury-attorney-chicago.html` | "Businesses" pack with a sponsored row inside it |
+| `hotels-near-madison-square-garden.html` | Hotels pack inside the results column, below sponsored results, with no pack above it |
 
 The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-square.html`.
 

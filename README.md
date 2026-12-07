@@ -105,10 +105,14 @@ The main hotels pack, with the "Hotels" heading, dates, prices and booking, is t
 ```
 
 ```json
+{ "action": "add_class", "selector": "[role=\"main\"]:not(:has(> div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\"))))) #rso [data-rpos]:has([role=\"heading\"]):has(a[data-lat][data-index]):has(a[href^=\"/travel/search\"]:not([data-lat]))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
 { "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
 ```
 
-The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or the "Sponsored Hotels" carousel, found by its heading with rex-core's `:containsInsensitive`. The main pack is treated whether or not it holds an ad. The `hotels` kind supplies:
+The first selector finds the block above the results column that holds a heading and hotel rows. On some pages the main pack sits inside the results column instead; the second selector finds it there, by its hotel rows and its "See more" link to the hotels search, only when no main pack sits above the results column. Neither matches the "More hotels" block or the AI Overview, which are inside the results column, or the "Sponsored Hotels" carousel, found by its heading with rex-core's `:containsInsensitive`. The main pack is treated whether or not it holds an ad. The `hotels` kind supplies:
 
 - `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
 - `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.

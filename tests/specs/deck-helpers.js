@@ -13,16 +13,25 @@ export const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"]):
 
 export const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])'
 
-export const HOTELS_BLOCK = '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso))'
+const HOTELS_TOP_BLOCK = 'div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso))'
 
-export const HOTELS_PACK = `${HOTELS_BLOCK}:not(:has([role="heading"]:containsInsensitive("Sponsored")))`
+const HOTELS_TOP_PACK = `${HOTELS_TOP_BLOCK}:not(:has([role="heading"]:containsInsensitive("Sponsored")))`
+
+export const HOTELS_BLOCK = `[role="main"] > ${HOTELS_TOP_BLOCK}`
+
+export const HOTELS_PACK = `[role="main"] > ${HOTELS_TOP_PACK}`
+
+export const HOTELS_IN_RESULTS_BLOCK = '#rso [data-rpos]:has([role="heading"]):has(a[data-lat][data-index]):has(a[href^="/travel/search"]:not([data-lat]))'
+
+export const HOTELS_IN_RESULTS_PACK = `[role="main"]:not(:has(> ${HOTELS_TOP_PACK})) ${HOTELS_IN_RESULTS_BLOCK}`
 
 export const TAG_ELEMENTS = {
   base_url: 'https://www.google.com/search',
   actions: [
     { selector: FULL_WIDTH_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel' },
     { selector: NARROW_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel-narrow' },
-    { selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }
+    { selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' },
+    { selector: HOTELS_IN_RESULTS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }
   ]
 }
 
