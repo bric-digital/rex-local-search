@@ -1,10 +1,14 @@
 import { REXLocalSearchCollapseAction } from '../types.mjs'
 
-const WITHOUT_AD = ':not(:has(a[href^="/aclk"]))'
+const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
 
-const PANEL_HEADER = '[role="main"] > div:has([data-attrid="title"])'
+const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
 
-const PANEL_MEDIA = `${PANEL_HEADER} + div:has(a[href^="/maps/place/"])${WITHOUT_AD}`
+const PLACES_LINK = 'a[href^="/maps/place/"]'
+
+const PANEL_HEADER = `[role="main"] > div:has([data-attrid="title"]):has(+ div ${PLACES_LINK})${WITHOUT_AD}`
+
+const PANEL_MEDIA = `${PANEL_HEADER} + div:has(${PLACES_LINK})${WITHOUT_AD}`
 
 const RIGHT_COLUMN_PANEL_BLOCKS = `#rhs [data-rpos]:has([data-kpid])${WITHOUT_AD}`
 
@@ -20,7 +24,7 @@ const PANEL_TEMPLATES:Partial<REXLocalSearchCollapseAction> = {
   title: '{{name}} - {{subtitle}}',
   snippet: ['{{address}}. {{hours}}', '{{rating}}'],
   breadcrumb: 'Maps',
-  link: 'a[href^="/maps/place/"]',
+  link: PLACES_LINK,
   image: 'first'
 }
 

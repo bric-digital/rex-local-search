@@ -1,17 +1,19 @@
 import { test, expect } from './fixtures.js'
-import { loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
+import { AD_MARKERS, HOTELS_PACK, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
 
 const HOTELS_PAGE = { name: 'hotels-in-new-york', query: 'hotels in new york' }
 
-const SPONSORED_BLOCK_PAGE = { name: 'variants/hotels-in-new-york-sponsored-block', query: 'hotels in new york' }
-
-const HOTELS_PACK = '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso)):not(:has(a[href^="/aclk"]))'
+const SPONSORED_BLOCK_PAGES = [
+  { name: 'variants/hotels-in-new-york-sponsored-block', query: 'hotels in new york', marked: 'an ad-click link' },
+  { name: 'variants/hotels-in-new-york-sponsored-block-absolute-link', query: 'hotels in new york', marked: 'an absolute ad-click link' },
+  { name: 'variants/hotels-in-new-york-sponsored-block-travel-ad-marker', query: 'hotels in new york', marked: 'a travel ad marker and no ad-click link' }
+]
 
 const HOTEL_ROWS = 'a[data-lat][data-index]'
 
 const HOTELS_LABEL = 'Hotels'
 
-const SPONSORED_BLOCK = '[role="main"] > div:has(a[href^="/aclk"])'
+const SPONSORED_BLOCK = `[role="main"] > div:has(${AD_MARKERS})`
 
 const MORE_HOTELS_BLOCK = '#rso div[data-rpos]:has(a[data-lat])'
 
@@ -122,15 +124,17 @@ test.describe('REX Local Search hotels pack', () => {
     expect(await comesBefore(page, AI_OVERVIEW, MORE_HOTELS_BLOCK)).toBe(true)
   })
 
-  test('a hotels block that holds an ad is not treated', async ({ page, serviceWorker }) => {
-    const { before, after } = await snapshotsBeforeAndAfter(page, serviceWorker, SPONSORED_BLOCK_PAGE, [SPONSORED_BLOCK])
+  for (const sponsoredPage of SPONSORED_BLOCK_PAGES) {
+    test(`a hotels block that holds ${sponsoredPage.marked} is not treated`, async ({ page, serviceWorker }) => {
+      const { before, after } = await snapshotsBeforeAndAfter(page, serviceWorker, sponsoredPage, [SPONSORED_BLOCK])
 
-    expect(before[0].length).toBe(1)
-    expect(before[0][0].visible).toBe(true)
+      expect(before[0].length).toBe(1)
+      expect(before[0][0].visible).toBe(true)
 
-    expect(after).toEqual(before)
-    expect(await comesBefore(page, SPONSORED_BLOCK, CARD)).toBe(true)
-  })
+      expect(after).toEqual(before)
+      expect(await comesBefore(page, SPONSORED_BLOCK, CARD)).toBe(true)
+    })
+  }
 
   test('the title uses the heading location as printed', async ({ page, serviceWorker }) => {
     const before = await treatPage(page, serviceWorker, HOTELS_PAGE, { title: 'X {{heading}}' })

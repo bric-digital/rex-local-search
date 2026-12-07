@@ -7,12 +7,22 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data
 
 const DONE_CLASS = 'rex-local-search-done'
 
+export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
+
+const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
+
+export const FULL_WIDTH_PANEL = `[role="main"] > div:has([data-attrid="title"]):has(+ div a[href^="/maps/place/"])${WITHOUT_AD}`
+
+export const NARROW_PANEL = `#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])${WITHOUT_AD}`
+
+export const HOTELS_PACK = `[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso))${WITHOUT_AD}`
+
 export const TAG_ELEMENTS = {
   base_url: 'https://www.google.com/search',
   actions: [
-    { selector: '[role="main"] > div:has([data-attrid="title"])', action: 'add_class', class_name: 'rex-serp-business-panel' },
-    { selector: '#rhs [data-rpos]:has([data-attrid="title"])', action: 'add_class', class_name: 'rex-serp-business-panel-narrow' },
-    { selector: '[role="main"] > div:has([role="heading"]):has(a[data-lat][href^="/travel/search"]):not(:has(#rso)):not(:has(a[href^="/aclk"]))', action: 'add_class', class_name: 'rex-serp-hotel-pack' }
+    { selector: FULL_WIDTH_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel' },
+    { selector: NARROW_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel-narrow' },
+    { selector: HOTELS_PACK, action: 'add_class', class_name: 'rex-serp-hotel-pack' }
   ]
 }
 

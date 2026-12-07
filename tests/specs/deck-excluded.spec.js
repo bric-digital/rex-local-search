@@ -58,6 +58,20 @@ const EXCLUDED_ELEMENTS = [
     elementKinds: ['hotels'],
     query: 'hotels in new york',
     selector: AI_OVERVIEW
+  },
+  {
+    title: 'a full-width panel with no sign of a business stays',
+    name: 'variants/seaworld-san-diego-no-business-signs',
+    elementKinds: [],
+    query: 'seaworld san diego',
+    selector: '[role="main"] > div:has([data-attrid="title"])'
+  },
+  {
+    title: 'a right-column panel with no sign of a business stays',
+    name: 'variants/joes-pizza-nyc-times-square-no-business-signs',
+    elementKinds: [],
+    query: 'joes pizza nyc times square',
+    selector: '#rhs [data-rpos]:has([data-attrid="title"])'
   }
 ]
 

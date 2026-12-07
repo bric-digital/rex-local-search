@@ -32,6 +32,11 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 - `joes-pizza-nyc-times-square-with-pack.html`: the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="5"`, so the page holds a narrow panel and a pack.
 - `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
 - `hotels-in-new-york-sponsored-block.html`: a copy of the "More hotels" block added above the main hotels pack, with its heading changed to "Sponsored Hotels" and its first `/travel/search` link pointed at `/aclk`. The saved page has no sponsored hotels carousel, so this stands in for one.
+- `hotels-in-new-york-sponsored-block-absolute-link.html`: `hotels-in-new-york-sponsored-block.html` with the `/aclk` link written as an absolute `https://www.google.com/aclk` link.
+- `hotels-in-new-york-sponsored-block-travel-ad-marker.html`: `hotels-in-new-york-sponsored-block.html` with the `/aclk` link pointed back at `/travel/search` and `data-travel-ad="1"` added to the block's first `div`, so the block is marked only by the attribute.
+- `joes-pizza-nyc-times-square-ad-absolute-link.html`: `joes-pizza-nyc-times-square-ad-beside-panel.html` with the tile's `/aclk` link written as an absolute `https://www.google.com/aclk` link.
+- `joes-pizza-nyc-times-square-ad-text-ad-marker.html`: `joes-pizza-nyc-times-square-ad-beside-panel.html` with the tile's `/aclk` link pointed at `/search` and `data-text-ad="1"` added to the tile's first content `div`, so the tile is marked only by the attribute.
+- `joes-pizza-nyc-times-square-no-business-signs.html` and `seaworld-san-diego-no-business-signs.html`: the saved pages with every `/maps/place/` link pointed at `/search`, and the `data-local-attribute` and `data-md` address and hours markers removed. They stand in for a knowledge panel about something other than a business, which has a title but no Places link, address or hours.
 
 `target/` holds copies for the swap tests. In each, the result with `data-rpos="10"` has every link and the start of each `cite` pointed at `https://WWW.Example-Reviews.com/biz/1`, an example domain written in mixed case:
 

@@ -66,8 +66,8 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
     {
       "base_url": "https://www.google.com/search",
       "actions": [
-        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"])", "class_name": "rex-serp-business-panel" },
-        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"])", "class_name": "rex-serp-business-panel-narrow" }
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):has(+ div a[href^=\"/maps/place/\"]):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"]):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-business-panel-narrow" }
       ]
     }
   ]
@@ -85,7 +85,7 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
 }
 ```
 
-The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. Neither takes a block that holds an ad marker: `data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link (`/aclk?`), the markers rex-page-events-search's `contains_ads` uses. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
 
 - `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
 - `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
@@ -98,14 +98,14 @@ The first rule tags the header of the full-width panel at the top of the main co
 The main hotels pack, with the "Hotels" heading, dates, prices and booking, is tagged and treated the same way:
 
 ```json
-{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has(a[href^=\"/aclk\"]))", "class_name": "rex-serp-hotel-pack" }
+{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]))", "class_name": "rex-serp-hotel-pack" }
 ```
 
 ```json
 { "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
 ```
 
-The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or a block that holds an ad. The `hotels` kind supplies:
+The selector finds the block above the results column that holds a heading and hotel rows. It does not match the "More hotels" block or the AI Overview, which are inside the results column, or a block that holds an ad marker. The `hotels` kind supplies:
 
 - `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
 - `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.

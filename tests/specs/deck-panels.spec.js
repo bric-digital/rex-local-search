@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
+import { AD_MARKERS, FULL_WIDTH_PANEL, NARROW_PANEL, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone } from './deck-helpers.js'
 
 const FULL_WIDTH_PAGE = { name: 'seaworld-san-diego', query: 'seaworld san diego' }
 
@@ -9,20 +9,18 @@ const NARROW_PAGE = { name: 'joes-pizza-nyc-times-square', query: 'joes pizza ny
 
 const NARROW_AD_PAGES = [
   { name: 'variants/joes-pizza-nyc-times-square-ad-beside-panel', query: 'joes pizza nyc times square', where: 'beside the panel' },
-  { name: 'variants/joes-pizza-nyc-times-square-ad-inside-panel', query: 'joes pizza nyc times square', where: 'inside the panel wrapper' }
+  { name: 'variants/joes-pizza-nyc-times-square-ad-inside-panel', query: 'joes pizza nyc times square', where: 'inside the panel wrapper' },
+  { name: 'variants/joes-pizza-nyc-times-square-ad-absolute-link', query: 'joes pizza nyc times square', where: 'with an absolute ad-click link' },
+  { name: 'variants/joes-pizza-nyc-times-square-ad-text-ad-marker', query: 'joes pizza nyc times square', where: 'marked as a text ad, with no ad-click link' }
 ]
 
 const NO_PANEL_PAGE = { name: 'things-to-do-in-nyc', query: 'things to do in nyc' }
 
 const LATER_RESULT_BLOCK = '#rso > div:has([data-rpos="24"])'
 
-const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"])'
+const RIGHT_COLUMN_AD = `#rhs [data-rpos]:has(${AD_MARKERS})`
 
-const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"])'
-
-const RIGHT_COLUMN_AD = '#rhs [data-rpos]:has(a[href^="/aclk"])'
-
-const RIGHT_COLUMN_BUSINESS_BLOCKS = '#rhs [data-rpos]:has([data-kpid]):not(:has(a[href^="/aclk"]))'
+const RIGHT_COLUMN_BUSINESS_BLOCKS = `#rhs [data-rpos]:has([data-kpid]):not(:has(${AD_MARKERS}))`
 
 const PLACES_LINK = 'a[href^="/maps/place/"]'
 
