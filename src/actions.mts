@@ -134,7 +134,7 @@ function handleElements(site:LocalSearchSite, elements:HTMLElement[], action:REX
   return handled
 }
 
-function runAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number, change:boolean):Promise<HTMLElement[]> {
+function startAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number, change:boolean):Promise<HTMLElement[]> {
   if (action.action !== COLLAPSE_ACTION) {
     console.warn(`[rex-local-search] Unknown action skipped: ${action.action}`)
 
@@ -154,6 +154,32 @@ function runAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, de
   })
 }
 
+function runAction(site:LocalSearchSite, action:REXLocalSearchCollapseAction, deadlineMs:number, change:boolean):Promise<HTMLElement[]> {
+  return Promise.resolve()
+    .then(() => startAction(site, action, deadlineMs, change))
+    .catch((error) => {
+      console.warn('[rex-local-search] An action failed, so its elements stay as they are.', error)
+
+      return []
+    })
+}
+
+function isUsableRule(rule:REXLocalSearchPageElementRule):boolean {
+  if (typeof rule.base_url !== 'string') {
+    console.warn('[rex-local-search] A page_elements rule without base_url is skipped.')
+
+    return false
+  }
+
+  if (Array.isArray(rule.actions) === false) {
+    console.warn(`[rex-local-search] The page_elements rule for ${rule.base_url} has no actions and is skipped.`)
+
+    return false
+  }
+
+  return true
+}
+
 function ruleApplies(rule:REXLocalSearchPageElementRule):boolean {
   return window.location.href.toLowerCase().includes(rule.base_url.toLowerCase())
 }
@@ -164,7 +190,7 @@ export function runActions(site:LocalSearchSite, rules:REXLocalSearchPageElement
   const actionRuns:Promise<HTMLElement[]>[] = []
 
   for (const rule of rules) {
-    if (ruleApplies(rule) === false) {
+    if (isUsableRule(rule) === false || ruleApplies(rule) === false) {
       continue
     }
 

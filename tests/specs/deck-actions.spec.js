@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { loadDeckPage, setConfiguration, waitForDone } from './deck-helpers.js'
+import { loadDeckPage, localSearchRecords, setConfiguration, waitForDone } from './deck-helpers.js'
 
 const PANEL_PAGE = { name: 'seaworld-san-diego', query: 'seaworld san diego' }
 
@@ -26,14 +26,27 @@ const TEST_ACTION = {
   link: 'a'
 }
 
-function setActions(serviceWorker, actions, changeLocalSearch = () => {}) {
+const VALID_RULE = { base_url: 'https://www.google.com/search', actions: [TEST_ACTION] }
+
+function setRules(serviceWorker, rules, changeLocalSearch = () => {}) {
   return setConfiguration(serviceWorker, (configuration) => {
     configuration.page_manipulation.page_elements = [TAG_FIRST_RESULT_BLOCK]
     configuration.local_search.enabled = true
-    configuration.local_search.page_elements = [{ base_url: 'https://www.google.com/search', actions }]
+    configuration.local_search.page_elements = rules
 
     changeLocalSearch(configuration.local_search)
   })
+}
+
+function setActions(serviceWorker, actions, changeLocalSearch = () => {}) {
+  return setRules(serviceWorker, [{ base_url: 'https://www.google.com/search', actions }], changeLocalSearch)
+}
+
+function assignOneVariant(localSearch) {
+  localSearch.sites.google.variant_assignment = {
+    enabled: true,
+    variants: [{ id: 'collapse', weight: 1 }]
+  }
 }
 
 async function loadAndWait(page, serviceWorker, { name, query }) {
@@ -98,9 +111,7 @@ test.describe('REX Local Search collapse actions on tagged elements', () => {
   })
 
   test('a late element is treated', async ({ page, serviceWorker }) => {
-    await setActions(serviceWorker, [TEST_ACTION], (localSearch) => {
-      localSearch.wait_ms = 3000
-    })
+    await setActions(serviceWorker, [TEST_ACTION])
 
     await loadAndWait(page, serviceWorker, LATE_PANEL_PAGE)
 
@@ -113,6 +124,23 @@ test.describe('REX Local Search collapse actions on tagged elements', () => {
     await loadAndWait(page, serviceWorker, PANEL_PAGE)
 
     await expectTreated(page)
+  })
+
+  test('rules without base_url or actions are skipped and the page keeps its record', async ({ page, serviceWorker }) => {
+    const ruleWithoutBaseUrl = { actions: [TEST_ACTION] }
+    const ruleWithoutActions = { base_url: 'https://www.google.com/search' }
+
+    await setRules(serviceWorker, [ruleWithoutBaseUrl, ruleWithoutActions, VALID_RULE], assignOneVariant)
+
+    await loadAndWait(page, serviceWorker, PANEL_PAGE)
+
+    await expectTreated(page)
+
+    await expect.poll(async () => (await localSearchRecords(serviceWorker)).length).toBe(1)
+
+    const records = await localSearchRecords(serviceWorker)
+
+    expect(records.map((record) => record.name)).toEqual(['local-search-variant'])
   })
 
   test('a disabled module leaves tagged elements alone', async ({ page, serviceWorker }) => {
