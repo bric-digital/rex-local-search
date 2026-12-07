@@ -1,4 +1,4 @@
-import { LocalSearchSite, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun } from '../types.mjs'
+import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
 import { renderTemplate, runsText } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
 
@@ -50,6 +50,8 @@ const DEFAULT_PREVIEW = 'pack:map|results.0.preview'
 const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
+
+const FIRST_IMAGE = 'first'
 
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
@@ -273,6 +275,67 @@ export class GoogleLocalSite extends LocalSearchSite {
     }, element, 'in_place')
   }
 
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {
+    const parameters = this.actionParameters(action)
+
+    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, parameters)
+    const title = renderTemplate(parameters.title ?? '', valueOf)
+    const snippet = (parameters.snippet ?? []).map((line) => renderTemplate(line, valueOf))
+
+    return {
+      kind: parameters.kind,
+      title: runsText(title),
+      snippet: snippet,
+      breadcrumbPath: parameters.breadcrumb ?? '',
+      link: this.actionLink(element, parameters.link),
+      image: this.actionImage(element, parameters.image),
+      icon: this.actionImage(element, parameters.icon)
+    }
+  }
+
+  actionParameters(action:REXLocalSearchCollapseAction):REXLocalSearchCollapseAction {
+    return action
+  }
+
+  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, parameters:REXLocalSearchCollapseAction):TextRun[] {
+    if (name === 'placelist' && parameters.items !== undefined) {
+      const limit = parseInt(argument ?? '', 10)
+      const rows = [...element.querySelectorAll<HTMLElement>(parameters.items)]
+
+      return this.describeRows(rows, Number.isNaN(limit) ? undefined : limit)
+    }
+
+    const fieldSelector = parameters.fields?.[name]
+
+    if (fieldSelector !== undefined) {
+      const text = element.querySelector(fieldSelector)?.textContent?.trim() ?? ''
+
+      return [{ text: text, bold: false }]
+    }
+
+    return this.templateValue(name, argument, element)
+  }
+
+  actionLink(element:HTMLElement, linkSelector:string|undefined):string {
+    if (linkSelector === undefined) {
+      return ''
+    }
+
+    return element.querySelector(linkSelector)?.getAttribute('href') ?? ''
+  }
+
+  actionImage(element:HTMLElement, source:string|undefined):string|null {
+    if (source === undefined) {
+      return null
+    }
+
+    if (source === FIRST_IMAGE) {
+      return element.querySelector('img')?.src || null
+    }
+
+    return this.resolveImage(source, element)
+  }
+
   packKind(pack:HTMLElement):string {
     const labelled = pack.matches(DEFAULT_PACK_SELECTOR) ? pack : pack.querySelector(DEFAULT_PACK_SELECTOR)
     const label = labelled?.getAttribute('aria-label') ?? ''
@@ -397,7 +460,11 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   describePlaces(localPack:HTMLElement, limit?:number):TextRun[] {
-    const places = this.placeRows(localPack)
+    return this.describeRows(this.placeRows(localPack), limit)
+  }
+
+  describeRows(rows:HTMLElement[], limit?:number):TextRun[] {
+    const places = rows
       .map((row) => this.parsePlace(row))
       .filter((place):place is LocalPlace => place !== null)
       .slice(0, limit)

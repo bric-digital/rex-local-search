@@ -8,6 +8,8 @@ const SITE_NAME = 'Google'
 
 const BREADCRUMB_URL = 'https://www.google.com'
 
+const RESULT_TO_COPY_SELECTOR = '.rex-local-search-result:has(h3):has([data-sncf="1"])'
+
 function snippetNodes(snippet:SnippetLine[]):Node[] {
   const nodes:Node[] = []
 
@@ -240,8 +242,12 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   return clonedElement
 }
 
+export function hasResultToCopy():boolean {
+  return document.querySelector(RESULT_TO_COPY_SELECTOR) !== null
+}
+
 export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, placement:TreatedPlacement):HTMLElement|null {
-  const matches = document.querySelectorAll('.rex-local-search-result:has(h3):has([data-sncf="1"])')
+  const matches = document.querySelectorAll(RESULT_TO_COPY_SELECTOR)
 
   console.log(`[rex-local-search:google] ${matches.length}`)
 

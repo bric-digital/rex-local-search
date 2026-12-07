@@ -43,6 +43,7 @@
         "psl": "^1.15.0"
     },
     "devDependencies": {
+        "@bric/rex-page-manipulation": "github:bric-digital/rex-page-manipulation#messaging-refactor",
         "@types/check-types": "^11.2.2",
         "@types/slug": "^5.0.9",
         "express": "^5.2.1"

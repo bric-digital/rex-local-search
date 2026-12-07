@@ -17,6 +17,7 @@ import {
   LocalSearchSite
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
+import { DEFAULT_WAIT_MS, runActions } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 
 export function normalizeQuery(query:string):string {
@@ -25,6 +26,7 @@ export function normalizeQuery(query:string):string {
 
 class LocalSearchModule extends REXClientModule {
   configuration?:REXLocalSearchConfiguration
+  configurationArrivedMs:number = 0
   debug:boolean = false
 
   sites:LocalSearchSite[] = []
@@ -60,6 +62,7 @@ class LocalSearchModule extends REXClientModule {
 
       const configuration = (response as REXWaitForConfigurationMessageResponse).configuration
 
+      this.configurationArrivedMs = Date.now()
       this.configuration = ((configuration as any)['local_search'] as REXLocalSearchConfiguration) // eslint-disable-line @typescript-eslint/no-explicit-any
 
       if (this.debug) {
@@ -120,9 +123,11 @@ class LocalSearchModule extends REXClientModule {
     const assignment = config.variant_assignment
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
-      return site.detectElements(config).then(() => {
-        this.markDone()
-      })
+      return site.detectElements(config)
+        .then(() => this.runPageActions(site, true))
+        .then(() => {
+          this.markDone()
+        })
     }
 
     if (validVariants(assignment.variants) === false && assignment.record_only === true) {
@@ -136,9 +141,11 @@ class LocalSearchModule extends REXClientModule {
     if (validVariants(assignment.variants) === false) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
 
-      return site.detectElements(config).then(() => {
-        this.markDone()
-      })
+      return site.detectElements(config)
+        .then(() => this.runPageActions(site, true))
+        .then(() => {
+          this.markDone()
+        })
     }
 
     const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
@@ -147,9 +154,11 @@ class LocalSearchModule extends REXClientModule {
       return this.chooseVariant(identifier, variants).then((variant) => {
         if (assignment.record_only === true) {
           return site.detectPack(config).then((packFound) => {
-            this.markDone()
+            return this.runPageActions(site, false).then(() => {
+              this.markDone()
 
-            return this.recordVariant(identifier, packFound, variant, 'none')
+              return this.recordVariant(identifier, packFound, variant, 'none')
+            })
           })
         }
 
@@ -160,14 +169,28 @@ class LocalSearchModule extends REXClientModule {
         }
 
         return site.detectElements(variantConfig).then((packFound) => {
-          const applied = this.reorder(site, packFound, variant)
+          return this.runPageActions(site, true).then(() => {
+            const applied = this.reorder(site, packFound, variant)
 
-          this.markDone()
+            this.markDone()
 
-          return this.recordVariant(identifier, packFound, variant, applied)
+            return this.recordVariant(identifier, packFound, variant, applied)
+          })
         })
       })
     })
+  }
+
+  runPageActions(site:LocalSearchSite, change:boolean):Promise<HTMLElement[]> {
+    if (this.configuration === undefined || site.onLocalSite() === false) {
+      return Promise.resolve([])
+    }
+
+    const rules = this.configuration.page_elements ?? []
+    const waitMs = this.configuration.wait_ms ?? DEFAULT_WAIT_MS
+    const remainingMs = this.configurationArrivedMs + waitMs - Date.now()
+
+    return runActions(site, rules, remainingMs, change)
   }
 
   markDone() {

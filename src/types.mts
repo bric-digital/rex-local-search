@@ -74,10 +74,33 @@ export interface REXLocalSearchSiteConfiguration {
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
 }
 
+export interface REXLocalSearchCollapseAction {
+  action: string,
+  kind: string,
+  selector?: string,
+  selectors?: {[engine:string]: string},
+  placement?: TreatedPlacement,
+  title?: string,
+  snippet?: string[],
+  breadcrumb?: string,
+  link?: string,
+  fields?: {[name:string]: string},
+  items?: string,
+  image?: string,
+  icon?: string,
+}
+
+export interface REXLocalSearchPageElementRule {
+  base_url: string,
+  actions: REXLocalSearchCollapseAction[],
+}
+
 export interface REXLocalSearchConfiguration {
   enabled: boolean,
   debug?: boolean,
-  sites: {[key: string]: REXLocalSearchSiteConfiguration}
+  sites: {[key: string]: REXLocalSearchSiteConfiguration},
+  page_elements?: REXLocalSearchPageElementRule[],
+  wait_ms?: number,
 }
 
 export class LocalSearchSite {
@@ -196,6 +219,10 @@ export class LocalSearchSite {
   }
 
   findTargetResult(targetWebsites:string[]):HTMLElement|null { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return null
+  }
+
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null { // eslint-disable-line @typescript-eslint/no-unused-vars
     return null
   }
 
