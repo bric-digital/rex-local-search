@@ -273,6 +273,12 @@ export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, p
     }
   }
 
+  if (card === null) {
+    console.warn('[rex-local-search:google] No card was made, so the element stays as it is.')
+
+    return null
+  }
+
   removeReplaced(replaced)
 
   for (const part of result.parts) {
