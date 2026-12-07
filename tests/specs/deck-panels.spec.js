@@ -5,6 +5,8 @@ const FULL_WIDTH_PAGE = { name: 'seaworld-san-diego', query: 'seaworld san diego
 
 const FULL_WIDTH_NO_HOURS_PAGE = { name: 'variants/seaworld-san-diego-no-hours', query: 'seaworld san diego' }
 
+const FULL_WIDTH_NO_ADDRESS_NO_HOURS_PAGE = { name: 'variants/seaworld-san-diego-no-address-no-hours', query: 'seaworld san diego' }
+
 const NARROW_PAGE = { name: 'joes-pizza-nyc-times-square', query: 'joes pizza nyc times square' }
 
 const NARROW_AD_PAGES = [
@@ -276,5 +278,17 @@ test.describe('REX Local Search single-business panels', () => {
     const lines = await snippetLines(page)
 
     expect(lines[0].text).toBe(before.address)
+  })
+
+  test('a panel without address and hours shows only the rating line, with no blank line', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, FULL_WIDTH_NO_ADDRESS_NO_HOURS_PAGE, FULL_WIDTH_PANEL)
+
+    expect(before.address).toBeNull()
+
+    const lines = await snippetLines(page)
+
+    expect(lines.length).toBe(1)
+    expect(lines[0].hasStars).toBe(true)
+    expect(lines[0].text).toContain(before.reviewCount)
   })
 })

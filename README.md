@@ -46,7 +46,7 @@ Besides the local pack, the module treats elements that `page_elements` rules na
 The other parameters, with their defaults when the kind supplies none:
 
 - `placement`: `in_place` puts the treated result where the element was; `top_of_results` puts it first in the results column. Default `in_place`.
-- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty.
+- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty. A snippet line that renders empty is left out, with no blank line. A title that renders empty is replaced by the kind's default title, rendered with the same values; if that is empty too, the treated result keeps the title of the result it copies.
 - `fields`: CSS selectors keyed by token name; `{{<name>}}` is the text of the first match. `items`: the rows `{{placelist:N}}` lists. Default none.
 - `link`: a CSS selector for the link whose `href` the treated result uses. Default none.
 - `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.

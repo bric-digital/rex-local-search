@@ -21,6 +21,10 @@ const AI_OVERVIEW = 'section:has(strong:text-is("AI Overview"))'
 
 const CARD = '.rex-local-search-collapsed'
 
+const COPIED_RESULT = `.rex-local-search-result:not(${CARD} *):has(h3):has([data-sncf="1"])`
+
+const MISSING = '.rex-test-missing'
+
 const SNIPPET = `${CARD} [data-sncf="1"]`
 
 function setTreatment(serviceWorker, enabled, actionValues) {
@@ -146,6 +150,26 @@ test.describe('REX Local Search hotels pack', () => {
     expect(location).not.toBe('')
 
     await expect(page.locator(`${CARD} h3`).first()).toHaveText(`X ${location}`)
+  })
+
+  test('a title whose tokens are all empty falls back to the kind\'s title', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, HOTELS_PAGE, { title: 'X {{nothing}}', fields: { nothing: MISSING } })
+
+    const location = before.heading.slice(HOTELS_LABEL.length).replace(/^[\s|]+/, '')
+
+    expect(location).not.toBe('')
+
+    await expect(page.locator(`${CARD} h3`).first()).toHaveText(`Hotels in ${location}`)
+  })
+
+  test('a title that is empty with the kind\'s title too keeps the copied result\'s title', async ({ page, serviceWorker }) => {
+    await treatPage(page, serviceWorker, HOTELS_PAGE, { title: 'X {{heading}}', fields: { heading: MISSING } })
+
+    const copiedTitle = await page.locator(`${COPIED_RESULT} h3`).first().innerText()
+
+    expect(copiedTitle.trim()).not.toBe('')
+
+    await expect(page.locator(`${CARD} h3`).first()).toHaveText(copiedTitle)
   })
 
   test('the snippet lists hotels with the first bold', async ({ page, serviceWorker }) => {

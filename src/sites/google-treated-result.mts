@@ -1,4 +1,5 @@
 import { SnippetLine, TreatedPlacement, TreatedResult } from '../types.mjs'
+import { runsText } from '../templates.mjs'
 
 const PREVIEW_MIN_WIDTH = 48
 
@@ -12,8 +13,9 @@ const RESULT_TO_COPY_SELECTOR = '.rex-local-search-result:has(h3):has([data-sncf
 
 function snippetNodes(snippet:SnippetLine[]):Node[] {
   const nodes:Node[] = []
+  const shownLines = snippet.filter((line) => runsText(line).trim() !== '')
 
-  snippet.forEach((line, index) => {
+  shownLines.forEach((line, index) => {
     if (index > 0) {
       nodes.push(document.createElement('br'))
     }
@@ -181,7 +183,7 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   clonedElement.classList.add('rex-local-search-collapsed')
   clonedElement.setAttribute('data-rex-local-search-kind', result.kind)
 
-  const h3s = clonedElement.querySelectorAll('h3')
+  const h3s = result.title.trim() === '' ? [] : clonedElement.querySelectorAll('h3')
 
   for (const h3 of h3s) {
     console.log(`[rex-local-search:google] Found title`)

@@ -1,5 +1,5 @@
 import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
-import { renderTemplate, runsText } from '../templates.mjs'
+import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
 import { googleActionDefaults } from './google-action-defaults.mjs'
 
@@ -290,12 +290,11 @@ export class GoogleLocalSite extends LocalSearchSite {
     const scopes = [element, ...parts]
 
     const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, scopes, parameters)
-    const title = renderTemplate(parameters.title ?? '', valueOf)
     const snippet = (parameters.snippet ?? []).map((line) => renderTemplate(line, valueOf))
 
     return {
       kind: parameters.kind,
-      title: runsText(title),
+      title: this.actionTitle(parameters, valueOf),
       snippet: snippet,
       breadcrumbPath: parameters.breadcrumb ?? '',
       link: this.actionLink(scopes, parameters.link),
@@ -304,6 +303,16 @@ export class GoogleLocalSite extends LocalSearchSite {
       parts: parts,
       placement: parameters.placement ?? 'in_place'
     }
+  }
+
+  actionTitle(parameters:REXLocalSearchCollapseAction, valueOf:TemplateValueSource):string {
+    const title = runsText(renderTemplate(parameters.title ?? '', valueOf))
+
+    if (title.trim() !== '') {
+      return title
+    }
+
+    return runsText(renderTemplate(googleActionDefaults(parameters.kind).title ?? '', valueOf))
   }
 
   actionParameters(action:REXLocalSearchCollapseAction):REXLocalSearchCollapseAction {

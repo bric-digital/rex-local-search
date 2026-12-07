@@ -31,6 +31,7 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 - `joes-pizza-nyc-times-square-ad-inside-panel.html`: the same tile added inside the panel's container, before its first block, as Google placed it on `seaworld-san-diego.html`.
 - `joes-pizza-nyc-times-square-with-pack.html`: the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="5"`, so the page holds a narrow panel and a pack.
 - `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
+- `seaworld-san-diego-no-address-no-hours.html`: `seaworld-san-diego-no-hours.html` with the address block (`data-md="1002"`) removed too.
 - `hotels-in-new-york-sponsored-block.html`: a copy of the "More hotels" block added above the main hotels pack, with its heading changed to "Sponsored Hotels" and its first `/travel/search` link pointed at `/aclk`. The saved page has no sponsored hotels carousel, so this stands in for one.
 - `hotels-in-new-york-sponsored-block-absolute-link.html`: `hotels-in-new-york-sponsored-block.html` with the `/aclk` link written as an absolute `https://www.google.com/aclk` link.
 - `hotels-in-new-york-sponsored-block-travel-ad-marker.html`: `hotels-in-new-york-sponsored-block.html` with the `/aclk` link pointed back at `/travel/search` and `data-travel-ad="1"` added to the block's first `div`, so the block is marked only by the attribute.
