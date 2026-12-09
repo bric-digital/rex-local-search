@@ -114,6 +114,20 @@ test.describe('REX Local Search deck design for local packs', () => {
       expect(hrefs.every((href) => href === before.moreHref)).toBe(true)
     })
 
+    test(`the card keeps no other snippet rows from the result it copies (${pack.name})`, async ({ page, serviceWorker }) => {
+      await treatPage(page, serviceWorker, pack)
+
+      await expect(page.locator(`${CARD} [data-sncf]:not([data-sncf="1"])`)).toHaveCount(0)
+    })
+
+    test(`the card shows a preview image (${pack.name})`, async ({ page, serviceWorker }) => {
+      await treatPage(page, serviceWorker, pack)
+
+      const previews = await page.locator(`${CARD} img`).evaluateAll((images) => images.filter((image) => image.style.objectFit === 'cover' && getComputedStyle(image).display !== 'none').length)
+
+      expect(previews).toBe(1)
+    })
+
     test(`the card records its kind (${pack.name})`, async ({ page, serviceWorker }) => {
       await treatPage(page, serviceWorker, pack)
 

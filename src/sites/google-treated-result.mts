@@ -177,6 +177,18 @@ function placeCard(card:HTMLElement, firstParent:HTMLElement, replaced:HTMLEleme
   }
 }
 
+function showsPreview(copy:HTMLElement):boolean {
+  return [...copy.querySelectorAll('img')].some((image) => image.style.objectFit === 'cover' && image.style.display !== 'none')
+}
+
+function removeOtherSnippetRows(copy:HTMLElement) {
+  for (const row of copy.querySelectorAll('[data-sncf]:not([data-sncf="1"])')) {
+    if (row.querySelector('[data-sncf="1"]') === null) {
+      row.remove()
+    }
+  }
+}
+
 function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElement {
   const clonedElement:HTMLElement = firstParent.cloneNode(true) as HTMLElement
 
@@ -241,6 +253,12 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   }
 
   replaceImages(firstParent, clonedElement, result.icon, result.image)
+  removeOtherSnippetRows(clonedElement)
+
+  if (result.image !== null && showsPreview(clonedElement) === false) {
+    addPreview(clonedElement, result.image)
+  }
+
   replaceSiteName(clonedElement)
 
   for (const aHref of clonedElement.querySelectorAll('a')) {
