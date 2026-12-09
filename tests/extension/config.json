@@ -1,6 +1,9 @@
 {
     "configuration_url": "config.json",
     "identifier": "rex-local-search-test",
+    "page_manipulation": {
+      "enabled": true
+    },
     "local_search": {
       "enabled": true,
       "debug": true,

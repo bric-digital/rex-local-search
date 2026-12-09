@@ -6,6 +6,7 @@
 import rexCorePlugin, { REXServiceWorkerModule, registerREXModule } from '@bric/rex-core/service-worker'
 import rexLocalSearchPlugin from '@bric/rex-local-search/service-worker'
 import { assignVariant, fractionFromHash, pickWeighted, validVariants } from '../../src/variant-assignment.mts'
+import { renderTemplate, runsText } from '../../src/templates.mts'
 
 console.log(`Imported ${rexCorePlugin} into service worker context...`)
 console.log(`Imported ${rexLocalSearchPlugin} into service worker context...`)
@@ -16,6 +17,20 @@ self['assignVariant'] = assignVariant
 self['fractionFromHash'] = fractionFromHash
 self['pickWeighted'] = pickWeighted
 self['validVariants'] = validVariants
+self['renderTemplate'] = renderTemplate
+self['runsText'] = runsText
+self['valueOfFromObject'] = (values) => {
+  const calls = []
+
+  return {
+    calls,
+    valueOf: (name, argument) => {
+      calls.push([name, argument])
+
+      return values[name] ?? []
+    },
+  }
+}
 
 self['loggedEvents'] = []
 

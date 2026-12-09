@@ -34,6 +34,7 @@ export interface REXLocalSearchSiteManipulationConfiguration {
   descriptions?:string
   icon?:string
   preview?:string
+  breadcrumb?:string
 }
 
 export interface REXLocalSearchReorderConfiguration {
@@ -73,10 +74,39 @@ export interface REXLocalSearchSiteConfiguration {
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
 }
 
+export interface REXLocalSearchCollapseAction {
+  action: string,
+  kind: string,
+  selector?: string,
+  selectors?: {[engine:string]: string},
+  placement?: TreatedPlacement,
+  title?: string,
+  snippet?: string[],
+  breadcrumb?: string,
+  link?: string,
+  fields?: {[name:string]: string},
+  items?: string,
+  image?: string,
+  icon?: string,
+  parts?: string[],
+}
+
+export interface FoundElement {
+  element: HTMLElement,
+  action: REXLocalSearchCollapseAction,
+}
+
+export interface REXLocalSearchPageElementRule {
+  base_url: string,
+  actions: REXLocalSearchCollapseAction[],
+}
+
 export interface REXLocalSearchConfiguration {
   enabled: boolean,
   debug?: boolean,
-  sites: {[key: string]: REXLocalSearchSiteConfiguration}
+  sites: {[key: string]: REXLocalSearchSiteConfiguration},
+  page_elements?: REXLocalSearchPageElementRule[],
+  wait_ms?: number,
 }
 
 export class LocalSearchSite {
@@ -198,6 +228,14 @@ export class LocalSearchSite {
     return null
   }
 
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return null
+  }
+
+  packKind(pack:HTMLElement):string { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return 'local_pack'
+  }
+
   swapWithTargetResult(targetWebsites:string[]):boolean {
     const card = document.querySelector<HTMLElement>('.rex-local-search-collapsed')
 
@@ -220,3 +258,25 @@ export class LocalSearchSite {
     return true
   }
 }
+export interface TextRun {
+  text: string
+  bold: boolean
+  node?: Node
+}
+
+export type SnippetLine = TextRun[]
+
+export interface TreatedResult {
+  kind: string
+  title: string
+  snippet: SnippetLine[]
+  breadcrumbPath: string
+  link: string
+  image: string|null
+  icon: string|null
+  parts: HTMLElement[]
+  placement: TreatedPlacement
+  containsAds: boolean
+}
+
+export type TreatedPlacement = 'in_place' | 'top_of_results'

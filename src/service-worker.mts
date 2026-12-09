@@ -30,6 +30,11 @@ class LocalSearchModule extends REXServiceWorkerModule {
               results: 'CSS selector string. Finds the result blocks; every match that is not the local pack counts as a result. When the pack selector finds nothing, the match that contains a "Local Results" heading is the local pack. Google default: [data-rpos].',
               location_line: 'CSS selector string. Finds the line that shows the searcher\'s location above the local pack. After collapsing, a container of the pack left with nothing visible but this line is removed. Google default: [data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *).'
             },
+            manipulations: {
+              '<css class>': {
+                breadcrumb: 'String, default Places. With operation collapse, the path shown after https://www.google.com › in the treated result\'s URL line.'
+              }
+            },
             variant_assignment: {
               enabled: 'Boolean, default false. True assigns each participant and query one of the variants and records it. When false, the site manipulations apply to every page and nothing is recorded. The variants list defaults to none; with no valid variants the site manipulations apply and nothing is recorded.',
               record_only: 'Boolean, default false. Applies when enabled is true. True assigns and records the variant as usual but leaves the page unchanged: no styles, manipulations or reorder, and the record has applied set to none. With no valid variants nothing is recorded.',
@@ -38,12 +43,32 @@ class LocalSearchModule extends REXServiceWorkerModule {
                 weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',
                 manipulations: 'Object keyed by CSS class, in the same form as the site manipulations. Applied in place of the site manipulations.',
                 reorder: {
-                  target_websites: 'Array of domain strings, default none. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.'
+                  target_websites: 'Array of domain strings, default none. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.'
                 }
               }]
             }
           }
-        }
+        },
+        page_elements: [{
+          base_url: 'String. The actions apply on pages whose URL contains this text, compared case-insensitively.',
+          actions: [{
+            action: 'String. collapse_local_serp replaces each element the selector finds with one treated result. Any other action is skipped with a warning.',
+            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind and listed in the kinds field of the local-search-variant record. On Google, business_panel (the full-width single-business panel), business_panel_narrow (the single-business panel in the right column) and hotels (the main hotels pack) have defaults for every other parameter, which the action\'s own values replace; fields are replaced one name at a time.',
+            selector: 'CSS selector string. Finds the elements to treat, usually a class added by a page_manipulation add_class rule. Used when selectors has no entry for the site.',
+            selectors: 'Object of CSS selector strings keyed by site identifier, such as google. Takes the place of selector on that site.',
+            placement: 'String, default in_place (top_of_results for business_panel_narrow). in_place puts the treated result where the element was; top_of_results puts it first in the results column.',
+            title: 'Template string, default empty ({{name}} - {{subtitle}} for business_panel and business_panel_narrow). The treated result\'s title, with tokens such as {{query}} and {{<field>}}. Hotels in {{heading}} for hotels. A title that renders empty is replaced by the kind\'s default title, and if that is empty too, the copied result keeps its own title.',
+            snippet: 'Array of template strings, default none ({{address}}. {{hours}} and {{rating}} for business_panel and business_panel_narrow). Each becomes one line of the treated result\'s snippet; a line that renders empty is left out. {{placelist:3}} for hotels.',
+            breadcrumb: 'String, default empty (Maps for business_panel and business_panel_narrow, Hotels for hotels). The path shown after https://www.google.com › in the treated result\'s URL line.',
+            link: 'CSS selector string, default none (the Places link, a[href^="/maps/place/"], for business_panel and business_panel_narrow; the See more link after the hotel rows for hotels). The first match inside the treated element, then inside each part, whose href is the treated result\'s destination.',
+            fields: 'Object of CSS selector strings keyed by token name. {{<name>}} in a template is the text of the first element the selector finds inside the treated element, then inside each part, or nothing when none matches. The rating field is different: every element its selector matches in the first place that has a match is copied into the line as it is, so stars look as the page draws them. The heading field is different too: its text loses its first word and the separator after it, so a heading such as Hotels | New York, NY gives New York, NY. Google defaults for business_panel and business_panel_narrow: name, subtitle (category and location), address, hours and rating; for hotels: heading.',
+            items: 'CSS selector string, default none (the hotel rows, a[data-lat][data-index], for hotels). Finds the rows inside the treated element that {{placelist:N}} lists.',
+            image: 'String, default none (first for business_panel, business_panel_narrow and hotels). The treated result\'s image: first for the first image inside the element, then inside each part, an image URL, or extension:<name> for an image the module ships.',
+            icon: 'String, default none. The treated result\'s site icon: an image URL, or extension:<name> for an image the module ships, such as extension:map-pin.',
+            parts: 'Array of CSS selector strings, default none. Each finds, anywhere in the page, other pieces of the same element, such as the media block and right-column blocks of a business panel. Fields, link and image are looked up in the element first, then in each part in order. Parts are removed with the element when the treated result is written, and kept when it is not. A part selector should exclude a standalone sponsored tile, as the Google right-column defaults do by leaving out any block that holds an ad marker. Google defaults: the panel\'s media block and its right-column blocks for business_panel, the right-column blocks for business_panel_narrow.'
+          }]
+        }],
+        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done, and its record sent, when every action has found its elements, rex-page-manipulation has marked the page with rex-page-manipulation-done, or the wait has ended.'
       }
     }
   }

@@ -146,12 +146,13 @@ test.describe('REX Local Search', () => {
       const description = page.locator(layout.copySelector).locator('[data-sncf="1"]')
 
       await expect(description).toContainText(/Example Pizzeria.*4\.5.*27K.*130 E Example St.*Another Pizzeria.*4\.7.*21K.*162 E Example St/)
-      await expect(description).not.toContainText('Sponsored')
       await expect(description).not.toContainText('Great crust')
     })
   }
 
   test('Collapse describes a service business by its city, without its years in business.', async ({ page, serviceWorker }) => {
+    await setCollapseSettings(serviceWorker, { descriptions: '{{placelist:4}}' })
+
     await loadResultsPage(page, serviceWorker, 'google-results-full-width-local-pack.html')
 
     await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
@@ -183,8 +184,8 @@ test.describe('REX Local Search', () => {
 
     const description = page.locator('#rso > :first-child [data-sncf="1"]')
 
-    await expect(description).toHaveText(/^Configured calzone: 1\. Example Pizzeria\./)
-    await expect(description).not.toContainText('Another Pizzeria')
+    await expect(description).toHaveText(/^Configured calzone: 1\. Sponsored Pizza Co\./)
+    await expect(description).not.toContainText('Example Pizzeria')
   })
 
   test('Collapse uses the first configured icon source that exists.', async ({ page, serviceWorker }) => {

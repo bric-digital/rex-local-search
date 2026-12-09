@@ -23,6 +23,101 @@ The values shown are Google's defaults. `pack` finds the local pack, `pack_rows`
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
 
+## Page elements
+
+Besides the local pack, the module treats elements that `page_elements` rules name. Each rule has a `base_url` and a list of `actions`; a rule applies on pages whose address contains `base_url`, compared case-insensitively.
+
+```json
+"local_search": {
+  "wait_ms": 1000,
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" }
+      ]
+    }
+  ]
+}
+```
+
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`. An element is treated whether or not it holds an ad. When the element or one of its parts holds an ad marker (`data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link, `/aclk?`), the treated result carries `data-rex-local-search-contains-ads="true"`, so a page record such as rex-page-events-search's `contains_ads` can still see the ad. A local pack's treated result is marked the same way.
+
+The other parameters, with their defaults when the kind supplies none:
+
+- `placement`: `in_place` puts the treated result where the element was; `top_of_results` puts it first in the results column. Default `in_place`.
+- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty. A snippet line that renders empty is left out, with no blank line. A title that renders empty is replaced by the kind's default title, rendered with the same values; if that is empty too, the treated result keeps the title of the result it copies.
+- `fields`: CSS selectors keyed by token name; `{{<name>}}` is the text of the first match. `items`: the rows `{{placelist:N}}` lists. Default none.
+- `link`: a CSS selector for the link whose `href` the treated result uses. Default none.
+- `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
+- `parts`: CSS selectors for other pieces of the same element, looked up after the element and removed with it. Default none.
+
+On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is found by the site's `pack` selector and treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+
+`wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something, or once rex-page-manipulation has marked the page with `rex-page-manipulation-done`: its `add_class` pass over the parsed page has run, so an element it did not tag is not on the page. An element added after that stays as it is. Without that marker, on a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
+
+## Single-business panels
+
+rex-page-manipulation tags the panels with `add_class` rules, and rex-local-search replaces each tagged panel with one treated result. rex-page-manipulation has no defaults of its own, so the configuration carries these rules:
+
+```json
+"page_manipulation": {
+  "enabled": true,
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):has(+ div a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+},
+"local_search": {
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" },
+        { "action": "collapse_local_serp", "kind": "business_panel_narrow", "selector": ".rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+}
+```
+
+rex-page-manipulation acts only when its `enabled` is `true`, and only if the extension loads its browser part. `local_search` also needs `"enabled": true` and its `sites` entry, as in "Query variants" below.
+
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+
+- `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
+- `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
+- `breadcrumb`: `Maps`; `link`: the panel's Places link; `image`: the first image in the panel.
+- `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
+- `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A right-column part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
+
+## Hotels pack
+
+The main hotels pack, with the "Hotels" heading, dates, prices and booking, is tagged and treated the same way:
+
+```json
+{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\")))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
+{ "action": "add_class", "selector": "[role=\"main\"]:not(:has(> div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\"))))) #rso [data-rpos]:has([role=\"heading\"]):has(a[data-lat][data-index]):has(a[href^=\"/travel/search\"]:not([data-lat]))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
+{ "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
+```
+
+The first selector finds the block above the results column that holds a heading and hotel rows. On some pages the main pack sits inside the results column instead; the second selector finds it there, by its hotel rows and its "See more" link to the hotels search, only when no main pack sits above the results column. Neither matches the "More hotels" block or the AI Overview, which are inside the results column, or the "Sponsored Hotels" carousel, found by its heading with rex-core's `:containsInsensitive`. The main pack is treated whether or not it holds an ad. The `hotels` kind supplies:
+
+- `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
+- `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.
+- `breadcrumb`: `Hotels`; `link`: the pack's "See more" link; `image`: the first image in the pack, the first hotel's; `placement`: `in_place`.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.
@@ -67,11 +162,13 @@ Each variant has an `id`, a `weight` and its own `manipulations`, which replace 
 
 A variant is chosen from a hash of the participant identifier and the normalized query (lowercase, trimmed, whitespace collapsed), so the same participant gets the same variant for the same query on every visit, and different participants are assigned independently.
 
-`reorder.target_websites` lists domains. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.
+`reorder.target_websites` lists domains. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.
 
 ### Record only
 
 `variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
+
+The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules, the same `local_search.page_elements` and the same site `selectors` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
 ### Record
 
@@ -80,7 +177,8 @@ The module acts only on web results pages: on Google, `/search` with a `q` param
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
 - `url`: the results page address.
-- `pack_found`: whether the page had a local pack.
+- `pack_found`: whether the page had a local pack or an element a `page_elements` action found, whether or not it was then treated. Record-only and treated pages are judged the same way.
+- `kinds`: the kind of each local pack and found element, in page order as the page was before any treatment, such as `["business_panel", "places"]`. A treated result placed `top_of_results` is still listed where its element was. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
 - `applied`: present only when `pack_found` is true.
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.
@@ -92,6 +190,6 @@ Without a participant identifier no variant is assigned, a warning is logged, th
 
 ## Done marker
 
-When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, as soon as a page has no pack or is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
+When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, when a page has no pack and its `page_elements` actions have waited out `wait_ms`, as soon as a page is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
 
 A page can be kept hidden until then with rex-page-manipulation's `obscure_page`, using `"wait_for": "html.rex-local-search-done"`, and its `delay` as the longest wait.

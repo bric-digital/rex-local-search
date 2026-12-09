@@ -14,17 +14,57 @@ import {
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
   REXLocalSearchVariantConfiguration,
-  LocalSearchSite
+  LocalSearchSite,
+  FoundElement
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
+import { DEFAULT_WAIT_MS, findElements, handleFound, runActions } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
+interface KindedElement {
+  element: HTMLElement
+  kind: string
+}
+
+function comparePageOrder(first:KindedElement, second:KindedElement):number {
+  if (first.element === second.element) {
+    return 0
+  }
+
+  if ((first.element.compareDocumentPosition(second.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+    return -1
+  }
+
+  return 1
+}
+
+function foundKinds(site:LocalSearchSite, found:FoundElement[]):string[] {
+  const kinded:KindedElement[] = []
+
+  for (const { element, action } of found) {
+    if (kinded.some((entry) => entry.element === element) === false) {
+      kinded.push({ element: element, kind: action.kind })
+    }
+  }
+
+  for (const pack of document.querySelectorAll<HTMLElement>('.rex-local-search-widget')) {
+    if (kinded.some((entry) => entry.element === pack) === false) {
+      kinded.push({ element: pack, kind: site.packKind(pack) })
+    }
+  }
+
+  kinded.sort(comparePageOrder)
+
+  return kinded.map((entry) => entry.kind)
+}
+
 class LocalSearchModule extends REXClientModule {
   configuration?:REXLocalSearchConfiguration
+  configurationArrivedMs:number = 0
   debug:boolean = false
 
   sites:LocalSearchSite[] = []
@@ -60,6 +100,7 @@ class LocalSearchModule extends REXClientModule {
 
       const configuration = (response as REXWaitForConfigurationMessageResponse).configuration
 
+      this.configurationArrivedMs = Date.now()
       this.configuration = ((configuration as any)['local_search'] as REXLocalSearchConfiguration) // eslint-disable-line @typescript-eslint/no-explicit-any
 
       if (this.debug) {
@@ -120,9 +161,11 @@ class LocalSearchModule extends REXClientModule {
     const assignment = config.variant_assignment
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
-      return site.detectElements(config).then(() => {
-        this.markDone()
-      })
+      return site.detectElements(config)
+        .then(() => this.runPageActions(site, true))
+        .then(() => {
+          this.markDone()
+        })
     }
 
     if (validVariants(assignment.variants) === false && assignment.record_only === true) {
@@ -136,38 +179,72 @@ class LocalSearchModule extends REXClientModule {
     if (validVariants(assignment.variants) === false) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
 
-      return site.detectElements(config).then(() => {
-        this.markDone()
-      })
+      return site.detectElements(config)
+        .then(() => this.runPageActions(site, true))
+        .then(() => {
+          this.markDone()
+        })
     }
 
     const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
 
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
-        if (assignment.record_only === true) {
-          return site.detectPack(config).then((packFound) => {
+        return site.detectPack(config).then(() => this.findPageElements(site)).then((found) => {
+          const kinds = foundKinds(site, found)
+
+          if (assignment.record_only === true) {
+            handleFound(site, found, false)
+
             this.markDone()
 
-            return this.recordVariant(identifier, packFound, variant, 'none')
+            return this.recordVariant(identifier, kinds, variant, 'none')
+          }
+
+          const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
+
+          if (variant !== undefined) {
+            variantConfig.manipulations = variant.manipulations
+          }
+
+          return site.detectElements(variantConfig).then(() => {
+            handleFound(site, found, true)
+
+            const applied = this.reorder(site, kinds.length > 0, variant)
+
+            this.markDone()
+
+            return this.recordVariant(identifier, kinds, variant, applied)
           })
-        }
-
-        const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
-
-        if (variant !== undefined) {
-          variantConfig.manipulations = variant.manipulations
-        }
-
-        return site.detectElements(variantConfig).then((packFound) => {
-          const applied = this.reorder(site, packFound, variant)
-
-          this.markDone()
-
-          return this.recordVariant(identifier, packFound, variant, applied)
         })
       })
     })
+  }
+
+  remainingWaitMs():number {
+    const waitMs = this.configuration?.wait_ms ?? DEFAULT_WAIT_MS
+
+    return this.configurationArrivedMs + waitMs - Date.now()
+  }
+
+  runPageActions(site:LocalSearchSite, change:boolean):Promise<HTMLElement[]> {
+    if (this.configuration === undefined || site.onLocalSite() === false) {
+      return Promise.resolve([])
+    }
+
+    const rules = this.configuration.page_elements ?? []
+
+    return runActions(site, rules, this.remainingWaitMs(), change)
+  }
+
+  findPageElements(site:LocalSearchSite):Promise<FoundElement[]> {
+    if (this.configuration === undefined || site.onLocalSite() === false) {
+      return Promise.resolve([])
+    }
+
+    const rules = this.configuration.page_elements ?? []
+
+    return findElements(site, rules, this.remainingWaitMs())
   }
 
   markDone() {
@@ -236,10 +313,12 @@ class LocalSearchModule extends REXClientModule {
     return 'collapse_fallback'
   }
 
-  recordVariant(identifier:string, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
+  recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
     const nowMs = Date.now()
 
-    const payload:{[key:string]: string|boolean} = {
+    const packFound = kinds.length > 0
+
+    const payload:{[key:string]: string|boolean|string[]} = {
       url: window.location.href,
       pack_found: packFound
     }
@@ -250,6 +329,7 @@ class LocalSearchModule extends REXClientModule {
       }
 
       payload.applied = applied
+      payload.kinds = kinds
     }
 
     const persistMessage:REXPersistentEventMessage = {

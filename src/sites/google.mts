@@ -1,4 +1,7 @@
-import { LocalSearchSite, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration } from '../types.mjs'
+import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
+import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
+import { writeTreatedResult } from './google-treated-result.mjs'
+import { AD_MARKERS, googleActionDefaults } from './google-action-defaults.mjs'
 
 const DEFAULT_PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
 
@@ -14,15 +17,9 @@ const WEB_FILTER = '14'
 
 const DEFAULT_TITLE = 'Local results for {{query}}'
 
-const PREVIEW_MIN_WIDTH = 48
+const DEFAULT_BREADCRUMB = 'Places'
 
-const PREVIEW_SIZE = 92
-
-const SITE_NAME = 'Google'
-
-const BREADCRUMB_URL = 'https://www.google.com'
-
-const BREADCRUMB_PATH = ' › Places'
+const DEFAULT_KIND = 'local_pack'
 
 const RATING_PATTERN = /^(\d(?:\.\d)?)\s*\(([^)]+)\)/
 
@@ -30,11 +27,12 @@ const DISTANCE_PATTERN = /^\d+(?:\.\d+)?\s*(?:mi|km|ft|m)$/
 
 const YEARS_IN_BUSINESS_PATTERN = /years in business/i
 
+const PHONE_PATTERN = /^\+?[\d\s().-]{7,}$/
+
 interface LocalPlace {
   name:string
   rating?:string
   reviews?:string
-  distance?:string
   address?:string
 }
 
@@ -53,6 +51,24 @@ const DEFAULT_PREVIEW = 'pack:map|results.0.preview'
 const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
+
+const FIRST_IMAGE = 'first'
+
+const COPIED_FIELD = 'rating'
+
+const HEADING_FIELD = 'heading'
+
+const HEADING_LABEL_PATTERN = /^\S+[\s|:·-]*/
+
+const ZIP_CODE_PATTERN = /\b\d{5}(?:-\d{4})?\b/g
+
+// "60304, Oak Park, IL" and "Oak Park, IL 60304" both become "Oak Park, IL".
+function withoutZipCodes(location:string):string {
+  return location.split(',')
+    .map((part) => part.replace(ZIP_CODE_PATTERN, '').trim())
+    .filter((part) => part !== '')
+    .join(', ')
+}
 
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
@@ -261,149 +277,228 @@ export class GoogleLocalSite extends LocalSearchSite {
   collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) {
     console.log('[rex-local-search:google] collapseElement')
 
-    const matches = document.querySelectorAll('.rex-local-search-result:has(h3):has([data-sncf="1"])')
+    const valueOf = (name:string, argument:string|undefined) => this.templateValue(name, argument, element)
+    const title = renderTemplate(manipulation.title ?? DEFAULT_TITLE, valueOf)
+    const snippet = renderTemplate(manipulation.descriptions ?? DEFAULT_DESCRIPTION, valueOf)
 
-    console.log(`[rex-local-search:google] ${matches.length}`)
+    writeTreatedResult({
+      kind: this.packKind(element),
+      title: runsText(title),
+      snippet: [snippet],
+      breadcrumbPath: manipulation.breadcrumb ?? DEFAULT_BREADCRUMB,
+      link: this.moreLink(element),
+      image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
+      icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
+      parts: [],
+      placement: 'in_place',
+      containsAds: this.holdsAd([element])
+    }, element, 'in_place')
+  }
 
-    if (matches.length > 0) {
-      const firstParent = (matches[0] as HTMLElement).parentElement
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {
+    const parameters = this.actionParameters(action)
+    const parts = this.panelParts(element, parameters.parts ?? [])
+    const scopes = [element, ...parts]
 
-      if (firstParent !== null) {
-        console.log(`[rex-local-search:google] have first parent`)
-        const clonedElement:HTMLElement = firstParent.cloneNode(true) as HTMLElement
+    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, scopes, parameters)
+    const snippet = (parameters.snippet ?? []).map((line) => renderTemplate(line, valueOf))
 
-        clonedElement.classList.add('rex-local-search-collapsed')
+    return {
+      kind: parameters.kind,
+      title: this.actionTitle(parameters, valueOf),
+      snippet: snippet,
+      breadcrumbPath: parameters.breadcrumb ?? '',
+      link: this.actionLink(scopes, parameters.link),
+      image: this.actionImage(element, scopes, parameters.image),
+      icon: this.actionImage(element, scopes, parameters.icon),
+      parts: parts,
+      placement: parameters.placement ?? 'in_place',
+      containsAds: this.holdsAd(scopes)
+    }
+  }
 
-        const h3s = clonedElement.querySelectorAll('h3')
-        const title = this.fillTemplate(manipulation.title ?? DEFAULT_TITLE, element)
+  actionTitle(parameters:REXLocalSearchCollapseAction, valueOf:TemplateValueSource):string {
+    const title = runsText(renderTemplate(parameters.title ?? '', valueOf))
 
-        for (const h3 of h3s) {
-          console.log(`[rex-local-search:google] Found title`)
+    if (title.trim() !== '') {
+      return title
+    }
 
-          h3.innerText = title
-        }
+    return runsText(renderTemplate(googleActionDefaults(parameters.kind).title ?? '', valueOf))
+  }
 
-        const descs = clonedElement.querySelectorAll('[data-sncf="1"]')
-        const description = this.fillTemplate(manipulation.descriptions ?? DEFAULT_DESCRIPTION, element)
+  actionParameters(action:REXLocalSearchCollapseAction):REXLocalSearchCollapseAction {
+    const defaults = googleActionDefaults(action.kind)
 
-        for (const desc of descs) {
-          (desc as HTMLElement).innerText = description
+    return {
+      ...defaults,
+      ...action,
+      fields: {
+        ...defaults.fields,
+        ...action.fields
+      }
+    }
+  }
 
-          console.log(`[rex-local-search:google] Found description`)
-        }
+  panelParts(element:HTMLElement, partSelectors:string[]):HTMLElement[] {
+    const parts:HTMLElement[] = []
 
-        const noTrans = clonedElement.querySelectorAll('.notranslate')
+    for (const selector of partSelectors) {
+      for (const part of document.querySelectorAll<HTMLElement>(selector)) {
+        const overlaps = [element, ...parts].some((taken) => taken.contains(part) || part.contains(taken))
 
-        for (const cite of clonedElement.querySelectorAll('cite')) {
-          console.log(`[rex-local-search:google] Found breadcrumb`)
-
-          this.replaceBreadcrumb(cite)
-        }
-
-        if (noTrans.length > 0) {
-          const pageImgs = clonedElement.querySelectorAll('img[data-csiid]')
-
-          for (const pageImg of pageImgs) { // TODO: Replace with generic site icon
-            console.log(`[rex-local-search:google] Found page icon`)
-
-            const imgElement = pageImg as HTMLElement
-
-            imgElement.style.backgroundColor = '#808080'
-
-            imgElement.removeAttribute('data-csiid')
-          }
-        }
-
-        const svgs = clonedElement.querySelectorAll('svg')
-
-        for (const svg of svgs) { // Hide any embedded SVG buttons...
-          console.log(`[rex-local-search:google] Found button to hide`)
-          svg.style.display = 'none'
-        }
-
-        const pageImgs = clonedElement.querySelectorAll('img[data-csiid]')
-
-        for (const pageImg of pageImgs) {
-          (pageImg as HTMLElement).style.display = 'none'
-
-          console.log(`[rex-local-search:google] Found page thumbnail`)
-        }
-
-        this.replaceImages(firstParent, clonedElement, element, manipulation)
-        this.replaceSiteName(clonedElement)
-
-        let collapseUrl:string = ''
-
-
-        for (const aHref of document.querySelectorAll('.rex-local-search-widget a')) {
-          const href = aHref.getAttribute('href')
-
-          if (collapseUrl === '' && href?.startsWith('/search?')) {
-            collapseUrl = href
-          }
-        }
-
-        for (const aHref of clonedElement.querySelectorAll('a')) {
-          aHref.setAttribute('href', collapseUrl)
-        }
-
-        const resultList = firstParent.parentElement
-
-        if (resultList !== null && resultList.contains(element) === false) {
-          resultList.prepend(clonedElement)
-        } else {
-          element.before(clonedElement)
+        if (overlaps === false) {
+          parts.push(part)
         }
       }
     }
 
-    const container = element.parentElement
-
-    element.remove()
-
-    if (container !== null) {
-      this.removeEmptyContainers(container)
-    }
+    return parts
   }
 
-  removeEmptyContainers(container:HTMLElement) {
-    let emptyContainer:HTMLElement|null = null
-    let candidate:HTMLElement|null = container
-
-    while (candidate !== null && candidate !== document.body && this.showsMoreThanLocationLine(candidate) === false) {
-      emptyContainer = candidate
-      candidate = candidate.parentElement
-    }
-
-    emptyContainer?.remove()
+  holdsAd(scopes:HTMLElement[]):boolean {
+    return scopes.some((scope) => scope.matches(AD_MARKERS) || scope.querySelector(AD_MARKERS) !== null)
   }
 
-  showsMoreThanLocationLine(element:HTMLElement):boolean {
-    for (const media of element.querySelectorAll('img, svg, video, canvas, iframe')) {
-      if (this.isShownOutsideLocationLine(media)) {
-        return true
+  firstMatch(scopes:HTMLElement[], selector:string):HTMLElement|null {
+    for (const scope of scopes) {
+      const match = scope.querySelector<HTMLElement>(selector)
+
+      if (match !== null) {
+        return match
       }
     }
 
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    return null
+  }
 
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const parent = node.parentElement
+  firstImage(scopes:HTMLElement[]):string|null {
+    for (const scope of scopes) {
+      const image = scope.querySelector('img')
 
-      if (parent !== null && (node.nodeValue ?? '').trim() !== '' && this.isShownOutsideLocationLine(parent)) {
-        return true
+      if (image !== null) {
+        return image.src || null
       }
     }
 
-    return false
+    return null
   }
 
-  isShownOutsideLocationLine(element:Element):boolean {
-    if (element.closest('.rex-local-search-location-line') !== null) {
+  copiedElements(scopes:HTMLElement[], selector:string):TextRun[] {
+    for (const scope of scopes) {
+      const matches = [...scope.querySelectorAll(selector)]
+
+      if (matches.length > 0) {
+        return matches.map((match) => {
+          return { text: match.textContent ?? '', bold: false, node: match.cloneNode(true) }
+        })
+      }
+    }
+
+    return []
+  }
+
+  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, scopes:HTMLElement[], parameters:REXLocalSearchCollapseAction):TextRun[] {
+    if (name === 'placelist' && parameters.items !== undefined) {
+      const limit = parseInt(argument ?? '', 10)
+      const rows = [...element.querySelectorAll<HTMLElement>(parameters.items)]
+
+      return this.describeRows(rows, Number.isNaN(limit) ? undefined : limit)
+    }
+
+    const fieldSelector = parameters.fields?.[name]
+
+    if (fieldSelector !== undefined && name === COPIED_FIELD) {
+      return this.copiedElements(scopes, fieldSelector)
+    }
+
+    if (fieldSelector !== undefined) {
+      const text = this.firstMatch(scopes, fieldSelector)?.textContent?.trim() ?? ''
+
+      if (name === HEADING_FIELD) {
+        return [{ text: this.textAfterLabel(text), bold: false }]
+      }
+
+      return [{ text: text, bold: false }]
+    }
+
+    return this.templateValue(name, argument, element)
+  }
+
+  textAfterLabel(heading:string):string {
+    const separatorIndex = heading.lastIndexOf('|')
+    const location = separatorIndex === -1 ? heading.replace(HEADING_LABEL_PATTERN, '') : heading.slice(separatorIndex + 1)
+
+    return withoutZipCodes(location)
+  }
+
+  actionLink(scopes:HTMLElement[], linkSelector:string|undefined):string {
+    if (linkSelector === undefined) {
+      return ''
+    }
+
+    return this.firstMatch(scopes, linkSelector)?.getAttribute('href') ?? ''
+  }
+
+  actionImage(element:HTMLElement, scopes:HTMLElement[], source:string|undefined):string|null {
+    if (source === undefined) {
+      return null
+    }
+
+    if (source === FIRST_IMAGE) {
+      return this.firstImage(scopes)
+    }
+
+    return this.resolveImage(source, element)
+  }
+
+  packKind(pack:HTMLElement):string {
+    const labelled = pack.matches(DEFAULT_PACK_SELECTOR) ? pack : pack.querySelector(DEFAULT_PACK_SELECTOR)
+    const label = labelled?.getAttribute('aria-label') ?? ''
+    const separatorIndex = label.indexOf(':')
+
+    if (separatorIndex === -1) {
+      return DEFAULT_KIND
+    }
+
+    const kind = label.slice(0, separatorIndex).trim().toLowerCase()
+
+    if (kind === '') {
+      return DEFAULT_KIND
+    }
+
+    return kind
+  }
+
+  moreLink(pack:HTMLElement):string {
+    const placeNames = this.placeRows(pack).map((row) => row.querySelector('[role="heading"]')?.textContent?.trim() ?? '')
+
+    for (const link of pack.querySelectorAll('a[href]')) {
+      const href = link.getAttribute('href') ?? ''
+      const text = (link.textContent ?? '').trim()
+
+      if (this.hasFilterParameter(href) && placeNames.includes(text) === false) {
+        return href
+      }
+    }
+
+    for (const link of pack.querySelectorAll('a[href]')) {
+      const href = link.getAttribute('href') ?? ''
+
+      if (href.startsWith('/search?')) {
+        return href
+      }
+    }
+
+    return ''
+  }
+
+  hasFilterParameter(href:string):boolean {
+    try {
+      return new URL(href, window.location.href).searchParams.has('udm')
+    } catch {
       return false
     }
-
-    return element.getClientRects().length > 0
   }
 
   findTargetResult(targetWebsites:string[]):HTMLElement|null {
@@ -426,24 +521,24 @@ export class GoogleLocalSite extends LocalSearchSite {
     return null
   }
 
-  fillTemplate(template:string, localPack:HTMLElement):string {
-    return template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, token:string) => this.templateValue(token, localPack))
-  }
-
-  templateValue(token:string, localPack:HTMLElement):string {
-    const [name, argument] = token.split(':')
-
+  templateValue(name:string, argument:string|undefined, localPack:HTMLElement):TextRun[] {
     if (name === 'query') {
-      return new URL(window.location.href).searchParams.get('q') ?? ''
+      const query = new URL(window.location.href).searchParams.get('q') ?? ''
+
+      if (argument === 'upper') {
+        return [{ text: query.toUpperCase(), bold: false }]
+      }
+
+      return [{ text: query, bold: false }]
     }
 
     if (name === 'placelist') {
-      const limit = parseInt(argument, 10)
+      const limit = parseInt(argument ?? '', 10)
 
       return this.describePlaces(localPack, Number.isNaN(limit) ? undefined : limit)
     }
 
-    return ''
+    return []
   }
 
   resolveImage(sources:string, localPack:HTMLElement):string|null {
@@ -480,92 +575,35 @@ export class GoogleLocalSite extends LocalSearchSite {
     return null
   }
 
-  replaceImages(original:HTMLElement, copy:HTMLElement, localPack:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) {
-    const icon = this.resolveImage(manipulation.icon ?? DEFAULT_ICON, localPack) ?? this.resolveImage(DEFAULT_ICON, localPack)
-    const preview = this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, localPack) ?? this.resolveImage(DEFAULT_PREVIEW, localPack)
-    const copiedImages = copy.querySelectorAll('img')
-    let previewShown = false
-
-    original.querySelectorAll('img').forEach((originalImage, index) => {
-      const copiedImage = copiedImages[index]
-      const isIcon = originalImage.getBoundingClientRect().width < PREVIEW_MIN_WIDTH
-      const source = isIcon ? icon : preview
-
-      copiedImage.removeAttribute('srcset')
-
-      if (source === null) {
-        copiedImage.style.display = 'none'
-
-        return
-      }
-
-      copiedImage.src = source
-      copiedImage.style.display = ''
-
-      if (isIcon === false) {
-        copiedImage.style.objectFit = 'cover'
-        previewShown = true
-      }
-    })
-
-    if (previewShown === false && preview !== null) {
-      this.addPreview(copy, preview)
-    }
+  describePlaces(localPack:HTMLElement, limit?:number):TextRun[] {
+    return this.describeRows(this.placeRows(localPack), limit)
   }
 
-  addPreview(copy:HTMLElement, source:string) {
-    const preview = document.createElement('img')
-
-    preview.src = source
-    preview.alt = ''
-    preview.style.cssText = `position: absolute; top: 0; right: 0; width: ${PREVIEW_SIZE}px; height: ${PREVIEW_SIZE}px; object-fit: cover; border-radius: 8px;`
-
-    copy.style.position = 'relative'
-    copy.style.paddingRight = `${PREVIEW_SIZE + 16}px`
-    copy.style.minHeight = `${PREVIEW_SIZE}px`
-
-    copy.append(preview)
-  }
-
-  replaceSiteName(copy:HTMLElement) {
-    for (const cite of copy.querySelectorAll('cite')) {
-      let citeBlock:Element|null = cite
-
-      while (citeBlock !== null && citeBlock !== copy && citeBlock.previousElementSibling === null) {
-        citeBlock = citeBlock.parentElement
-      }
-
-      let siteName = citeBlock?.previousElementSibling ?? null
-
-      while (siteName?.firstElementChild) {
-        siteName = siteName.firstElementChild
-      }
-
-      if (siteName !== null && copy.contains(siteName)) {
-        siteName.textContent = SITE_NAME
-      }
-    }
-  }
-
-  replaceBreadcrumb(cite:HTMLElement) {
-    const path = cite.querySelector('span') ?? document.createElement('span')
-
-    path.textContent = BREADCRUMB_PATH
-
-    cite.replaceChildren(BREADCRUMB_URL, path)
-  }
-
-  describePlaces(localPack:HTMLElement, limit?:number):string {
-    return this.organicRows(localPack)
+  describeRows(rows:HTMLElement[], limit?:number):TextRun[] {
+    const places = rows
       .map((row) => this.parsePlace(row))
       .filter((place):place is LocalPlace => place !== null)
       .slice(0, limit)
-      .map((place, index) => this.formatPlace(place, index + 1))
-      .join(' · ')
+
+    const runs:TextRun[] = []
+
+    places.forEach((place, index) => {
+      if (index > 0) {
+        runs.push({ text: ' · ', bold: false })
+      }
+
+      runs.push(...this.formatPlace(place, index + 1))
+    })
+
+    return runs
+  }
+
+  placeRows(localPack:HTMLElement):HTMLElement[] {
+    return [...localPack.querySelectorAll<HTMLElement>('.rex-local-search-widget-row')]
   }
 
   organicRows(localPack:HTMLElement):HTMLElement[] {
-    return [...localPack.querySelectorAll<HTMLElement>('.rex-local-search-widget-row')]
+    return this.placeRows(localPack)
       .filter((row) => this.rowLines(row).includes('Sponsored') === false)
   }
 
@@ -588,36 +626,47 @@ export class GoogleLocalSite extends LocalSearchSite {
     if (rating !== null) {
       place.rating = rating[1]
       place.reviews = rating[2]
+    }
 
-      const details = (lines[ratingIndex + 1] ?? '').startsWith('"') ? [] : (lines[ratingIndex + 1] ?? '').split('·').map((detail) => detail.trim()).filter((detail) => detail !== '' && YEARS_IN_BUSINESS_PATTERN.test(detail) === false)
+    const detailIndex = rating !== null ? ratingIndex : lines.indexOf(name)
+    const address = detailIndex === -1 ? '' : this.addressFromDetails(lines[detailIndex + 1] ?? '')
 
-      place.distance = details.find((detail) => DISTANCE_PATTERN.test(detail))
-
-      const address = details.filter((detail) => DISTANCE_PATTERN.test(detail) === false).join(', ')
-
-      if (address !== '') {
-        place.address = address
-      }
+    if (address !== '') {
+      place.address = address
     }
 
     return place
   }
 
-  formatPlace(place:LocalPlace, position:number):string {
-    const parts = [`${position}. ${place.name}.`]
-
-    if (place.rating !== undefined) {
-      parts.push(`${place.rating} (${place.reviews} reviews).`)
+  addressFromDetails(detailLine:string):string {
+    if (detailLine.startsWith('"')) {
+      return ''
     }
 
-    if (place.distance !== undefined) {
-      parts.push(`${place.distance}.`)
+    return detailLine.split('·')
+      .map((detail) => detail.trim())
+      .filter((detail) => detail !== '')
+      .filter((detail) => YEARS_IN_BUSINESS_PATTERN.test(detail) === false)
+      .filter((detail) => DISTANCE_PATTERN.test(detail) === false)
+      .filter((detail) => PHONE_PATTERN.test(detail) === false)
+      .join(', ')
+  }
+
+  formatPlace(place:LocalPlace, position:number):TextRun[] {
+    let details = '.'
+
+    if (place.rating !== undefined) {
+      details += ` ${place.rating} (${place.reviews} reviews).`
     }
 
     if (place.address !== undefined) {
-      parts.push(place.address)
+      details += ` ${place.address}`
     }
 
-    return parts.join(' ')
+    return [
+      { text: `${position}. `, bold: false },
+      { text: place.name, bold: position === 1 },
+      { text: details, bold: false }
+    ]
   }
 }
