@@ -174,9 +174,11 @@ The comparison group's configuration also carries the same rex-page-manipulation
 
 The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged apart from the done marker and produce no record.
 
-Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
+Each results page produces one `local-search-variant` record, with the participant identifier as `source`, and one more each time the person returns to the page through the back and forward cache. The payload holds:
 
 - `url`: the results page address.
+- `page_view_id`: the results page view the record belongs to, as rex-page-events-search publishes it (see "Page view" below), or null when no page view was published within 2 seconds.
+- `reason`: `page_load` for the record made when the page loaded, `page_view_start` for a record made when the page was restored from the back and forward cache. A restored page keeps the variant, kinds and applied value it had, so those fields repeat the first record's.
 - `pack_found`: whether the page had a local pack or an element a `page_elements` action found, whether or not it was then treated. Record-only and treated pages are judged the same way.
 - `kinds`: the kind of each local pack and found element, in page order as the page was before any treatment, such as `["business_panel", "places"]`. A treated result placed `top_of_results` is still listed where its element was. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
@@ -187,6 +189,10 @@ Each results page produces one `local-search-variant` record, with the participa
   - `none`: `record_only` is true, so the page was not changed.
 
 Without a participant identifier no variant is assigned, a warning is logged, the site `manipulations` apply, and the record has `source` set to an empty string.
+
+### Page view
+
+`page_view_id` lets a variant record be joined to rex-page-events-search's records from the same results page, without either module importing the other. rex-page-events-search puts the current page view's id on the `<html>` element as `data-rex-search-page-view-id` and dispatches a `rex-search-page-view` event on `document` when a page view starts. When the record is ready, the module reads the attribute; if it is not there yet, it waits for the event, for up to 2 seconds from when the page is shown. A page prerendered by the browser is shown when the person opens it, so a prerendered page that is never opened produces no record. A search that changes the query without reloading the page starts a new page view in rex-page-events-search but no new variant record, because the variant belongs to the query the page loaded with.
 
 ## Done marker
 
