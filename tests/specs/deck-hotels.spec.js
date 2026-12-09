@@ -158,6 +158,21 @@ test.describe('REX Local Search hotels pack', () => {
     await expect(page.locator(`${CARD} h3`).first()).toHaveText(`X ${location}`)
   })
 
+  const HEADING_VARIANTS = [
+    { name: 'variants/hotels-in-new-york-zip-code-heading', printed: 'Hotels | 60304, Oak Park, IL', location: 'Oak Park, IL' },
+    { name: 'variants/hotels-in-new-york-two-word-label', printed: 'Best Hotels | New York, NY', location: 'New York, NY' }
+  ]
+
+  for (const variant of HEADING_VARIANTS) {
+    test(`the title keeps only the location, without a ZIP code, from "${variant.printed}"`, async ({ page, serviceWorker }) => {
+      const before = await treatPage(page, serviceWorker, { name: variant.name, query: HOTELS_PAGE.query }, { title: 'X {{heading}}' })
+
+      expect(before.heading).toBe(variant.printed)
+
+      await expect(page.locator(`${CARD} h3`).first()).toHaveText(`X ${variant.location}`)
+    })
+  }
+
   test('a title whose tokens are all empty falls back to the kind\'s title', async ({ page, serviceWorker }) => {
     const before = await treatPage(page, serviceWorker, HOTELS_PAGE, { title: 'X {{nothing}}', fields: { nothing: MISSING } })
 

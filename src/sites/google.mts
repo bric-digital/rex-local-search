@@ -60,6 +60,16 @@ const HEADING_FIELD = 'heading'
 
 const HEADING_LABEL_PATTERN = /^\S+[\s|:·-]*/
 
+const ZIP_CODE_PATTERN = /\b\d{5}(?:-\d{4})?\b/g
+
+// "60304, Oak Park, IL" and "Oak Park, IL 60304" both become "Oak Park, IL".
+function withoutZipCodes(location:string):string {
+  return location.split(',')
+    .map((part) => part.replace(ZIP_CODE_PATTERN, '').trim())
+    .filter((part) => part !== '')
+    .join(', ')
+}
+
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
 
@@ -416,7 +426,10 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   textAfterLabel(heading:string):string {
-    return heading.replace(HEADING_LABEL_PATTERN, '')
+    const separatorIndex = heading.lastIndexOf('|')
+    const location = separatorIndex === -1 ? heading.replace(HEADING_LABEL_PATTERN, '') : heading.slice(separatorIndex + 1)
+
+    return withoutZipCodes(location)
   }
 
   actionLink(scopes:HTMLElement[], linkSelector:string|undefined):string {

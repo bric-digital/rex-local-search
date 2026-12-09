@@ -50,3 +50,5 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 `late/seaworld-san-diego.html` is `seaworld-san-diego.html` with a script added that takes out the first result block and puts it back 500 ms after the page loads.
 
 The location line in each page is at ZIP code and city level (the words are made up, the ZIP code and state are kept). A page with a sponsored row inside a pack is still to come.
+- `hotels-in-new-york-zip-code-heading.html`: the hotels pack heading changed to "Hotels | 60304, Oak Park, IL", as Google printed it for a "hotels near me" search.
+- `hotels-in-new-york-two-word-label.html`: the hotels pack heading changed to "Best Hotels | New York, NY", as Google prints it for a "best hotels in" search.
