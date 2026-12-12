@@ -344,19 +344,23 @@ class LocalSearchModule extends REXClientModule {
       payload.kinds = kinds
     }
 
+    const consoleLine = variantConsoleLine(variant, applied, packFound)
+
     return waitForPageViewId(PAGE_VIEW_WAIT_MS)
-      .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }))
+      .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
       .then(() => {
         onCacheRestore(() => {
           const restoredMs = Date.now()
 
           waitForPageViewId(PAGE_VIEW_WAIT_MS)
-            .then((pageViewId) => this.sendVariant(identifier, restoredMs, { ...payload, page_view_id: pageViewId, reason: 'page_view_start' }))
+            .then((pageViewId) => this.sendVariant(identifier, restoredMs, { ...payload, page_view_id: pageViewId, reason: 'page_view_start' }, consoleLine))
         })
       })
   }
 
-  sendVariant(identifier:string, whenMs:number, payload:{[key:string]: string|boolean|string[]|null}):Promise<void> {
+  sendVariant(identifier:string, whenMs:number, payload:{[key:string]: string|boolean|string[]|null}, consoleLine:string):Promise<void> {
+    console.info(consoleLine)
+
     const persistMessage:REXPersistentEventMessage = {
       messageType: 'persistEvent',
       name: 'local-search-variant',
@@ -371,6 +375,24 @@ class LocalSearchModule extends REXClientModule {
         console.error('[rex-local-search] Could not send the variant record:', error)
       })
   }
+}
+
+function variantConsoleLine(variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied, packFound:boolean):string {
+  const query = new URL(window.location.href).searchParams.get('q') ?? ''
+
+  let assignment = 'no variant assigned'
+
+  if (variant !== undefined && variant.reorder !== undefined) {
+    assignment = `reorder assigned (${variant.id})`
+  } else if (variant !== undefined) {
+    assignment = `reorder not assigned (${variant.id})`
+  }
+
+  if (packFound === false) {
+    return `[rex-local-search] "${query}": ${assignment}, pack found: false`
+  }
+
+  return `[rex-local-search] "${query}": ${assignment}, applied: ${applied}, pack found: true`
 }
 
 const plugin = new LocalSearchModule()
