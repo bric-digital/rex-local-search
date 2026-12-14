@@ -19,6 +19,7 @@ import {
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
 import { DEFAULT_WAIT_MS, findElements, handleFound } from './actions.mjs'
+import { RevealState, readRevealState } from './reveal-state.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 import { onCacheRestore, waitForPageViewId } from './page-view.mjs'
 
@@ -208,11 +209,13 @@ class LocalSearchModule extends REXClientModule {
           const kinds = foundKinds(site, found)
 
           if (assignment.record_only === true) {
+            const reveal = readRevealState()
+
             handleFound(site, found, false)
 
             this.markDone()
 
-            return this.recordVariant(identifier, kinds, variant, 'none')
+            return this.recordVariant(identifier, kinds, variant, 'none', reveal)
           }
 
           const variantConfig:REXLocalSearchSiteConfiguration = Object.assign({}, config)
@@ -221,15 +224,12 @@ class LocalSearchModule extends REXClientModule {
             variantConfig.manipulations = variant.manipulations
           }
 
-          return site.detectElements(variantConfig).then(() => {
-            handleFound(site, found, true)
+          const reveal = readRevealState()
+          const applied = reveal.timed_out ? 'timed_out' : this.changePage(site, found, variantConfig, kinds.length > 0, variant)
 
-            const applied = this.reorder(site, kinds.length > 0, variant)
+          this.markDone()
 
-            this.markDone()
-
-            return this.recordVariant(identifier, kinds, variant, applied)
-          })
+          return this.recordVariant(identifier, kinds, variant, applied, reveal)
         })
       })
     })
@@ -245,8 +245,24 @@ class LocalSearchModule extends REXClientModule {
 
   treatPageElements(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<HTMLElement[]> {
     return this.findPageElements(site).then((found) => {
-      return site.detectElements(config).then(() => handleFound(site, found, true))
+      return site.detectElements(config).then(() => {
+        if (readRevealState().timed_out) {
+          return []
+        }
+
+        site.changeElements(config)
+
+        return handleFound(site, found, true)
+      })
     })
+  }
+
+  changePage(site:LocalSearchSite, found:FoundElement[], config:REXLocalSearchSiteConfiguration, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):REXLocalSearchApplied {
+    site.changeElements(config)
+
+    handleFound(site, found, true)
+
+    return this.reorder(site, packFound, variant)
   }
 
   findPageElements(site:LocalSearchSite):Promise<FoundElement[]> {
@@ -325,14 +341,15 @@ class LocalSearchModule extends REXClientModule {
     return 'collapse_fallback'
   }
 
-  recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied):Promise<void> {
+  recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied, reveal:RevealState):Promise<void> {
     const nowMs = Date.now()
 
     const packFound = kinds.length > 0
 
-    const payload:{[key:string]: string|boolean|string[]|null} = {
+    const payload:{[key:string]: string|number|boolean|string[]|null} = {
       url: window.location.href,
-      pack_found: packFound
+      pack_found: packFound,
+      ...reveal
     }
 
     if (packFound === true) {

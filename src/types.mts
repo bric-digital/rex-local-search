@@ -41,7 +41,7 @@ export interface REXLocalSearchReorderConfiguration {
   target_websites: string[]
 }
 
-export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'none'
+export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'none' | 'timed_out'
 
 export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
@@ -142,30 +142,43 @@ export class LocalSearchSite {
     }
 
     if (config !== undefined) {
-      if (config.styles !== undefined) {
-        const newStyleElement = document.createElement("style")
-        document.head.appendChild(newStyleElement)
-
-        const styleSheet = newStyleElement.sheet
-
-        if (styleSheet !== null) {
-          for (const className of Object.keys(config.styles)) {
-          const cssString:string = `.${className} { ${config.styles[className]} }`
-            styleSheet.insertRule(cssString)       
-          }
-        }
-      }
-
-      return this.detectPack(config).then((packFound) => {
-        return this.applyManipulations(config).then(() => {
-          console.log(`[rex-local-search] Manipulations applied.`)
-
-          return packFound
-        })
-      })
+      return this.detectPack(config)
     }
 
     return Promise.resolve(false)
+  }
+
+  changeElements(config:REXLocalSearchSiteConfiguration) {
+    if (this.onLocalSite() === false) {
+      return
+    }
+
+    this.injectStyles(config)
+    this.markNavigation()
+    this.applyManipulations(config)
+
+    console.log(`[rex-local-search] Manipulations applied.`)
+  }
+
+  injectStyles(config:REXLocalSearchSiteConfiguration) {
+    if (config.styles === undefined) {
+      return
+    }
+
+    const newStyleElement = document.createElement("style")
+    document.head.appendChild(newStyleElement)
+
+    const styleSheet = newStyleElement.sheet
+
+    if (styleSheet !== null) {
+      for (const className of Object.keys(config.styles)) {
+        styleSheet.insertRule(`.${className} { ${config.styles[className]} }`)
+      }
+    }
+  }
+
+  markNavigation() {
+    // Sites that tag a navigation element label it here.
   }
 
   detectPack(config:REXLocalSearchSiteConfiguration):Promise<boolean> {
@@ -186,38 +199,34 @@ export class LocalSearchSite {
     })
   }
 
-  applyManipulations(config:REXLocalSearchSiteConfiguration|undefined):Promise<void> {
-    return new Promise((resolve) => {
-      if (config !== undefined && config.manipulations !== undefined) {
-        for (const cssClass of Object.keys(config.manipulations)) {
-          console.log(`[rex-local-search] manipulating = ${cssClass}`)
+  applyManipulations(config:REXLocalSearchSiteConfiguration|undefined) {
+    if (config !== undefined && config.manipulations !== undefined) {
+      for (const cssClass of Object.keys(config.manipulations)) {
+        console.log(`[rex-local-search] manipulating = ${cssClass}`)
 
-          const manipulation = config.manipulations[cssClass]
+        const manipulation = config.manipulations[cssClass]
 
-          console.log(`[rex-local-search] manipulation.operation = ${manipulation.operation}`)
+        console.log(`[rex-local-search] manipulation.operation = ${manipulation.operation}`)
 
-          if (manipulation.operation === 'hide') {
-            console.log(`[rex-local-search] hiding ${cssClass}`)
+        if (manipulation.operation === 'hide') {
+          console.log(`[rex-local-search] hiding ${cssClass}`)
 
-            const matches = document.querySelectorAll(`.${cssClass}`)
+          const matches = document.querySelectorAll(`.${cssClass}`)
 
-            for (const match of matches) {
-              (match as HTMLElement).style.display = 'none'
-            }
-          } else if (manipulation.operation === 'collapse') {
-            console.log(`[rex-local-search] collapsing ${cssClass}`)
+          for (const match of matches) {
+            (match as HTMLElement).style.display = 'none'
+          }
+        } else if (manipulation.operation === 'collapse') {
+          console.log(`[rex-local-search] collapsing ${cssClass}`)
 
-            const matches = document.querySelectorAll(`.${cssClass}`)
+          const matches = document.querySelectorAll(`.${cssClass}`)
 
-            for (const match of matches) {
-              this.collapseElement(match as HTMLElement, manipulation)
-            }
+          for (const match of matches) {
+            this.collapseElement(match as HTMLElement, manipulation)
           }
         }
       }
-
-      resolve()
-    })
+    }
   }
 
   collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) { // eslint-disable-line @typescript-eslint/no-unused-vars

@@ -155,6 +155,10 @@ export class GoogleLocalSite extends LocalSearchSite {
 
   }
 
+  markNavigation() {
+    document.querySelector('.rex-local-search-navigation')?.setAttribute('title', 'rex-local-search-navigation')
+  }
+
   detectLocalWidgets(config:REXLocalSearchSiteConfiguration):Promise<void> {
     return new Promise((resolve) => {
       console.log('[rex-local-search:google] Detecting local search widgets...')
@@ -171,7 +175,6 @@ export class GoogleLocalSite extends LocalSearchSite {
       for (const element of document.querySelectorAll('div[role="navigation"]')) {
         if (foundNavigation === false) {
           element.parentElement?.classList.add('rex-local-search-navigation')
-          element.parentElement?.setAttribute('title', 'rex-local-search-navigation')
           foundNavigation = true
         }
       }
