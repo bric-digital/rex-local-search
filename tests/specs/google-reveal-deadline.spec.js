@@ -182,6 +182,17 @@ test.describe('REX Local Search never changes a revealed page', () => {
     expect(typeof record.ready_ms).toBe('number')
   })
 
+  test('a treated page carries no navigation tooltip', async ({ page, serviceWorker }) => {
+    await setVariantAssignment(serviceWorker, false)
+
+    await loadStaticPage(page, PACK_PAGE)
+
+    await waitForDone(page)
+
+    expect(await page.locator(CARD).count()).toBe(1)
+    expect(await page.locator('[title="rex-local-search-navigation"]').count()).toBe(0)
+  })
+
   test('treatment, revealed while waiting for a late pack: page untouched and timed out', async ({ page, serviceWorker }) => {
     await setPageElementTreatment(serviceWorker)
     await setVariantAssignment(serviceWorker, false)

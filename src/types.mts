@@ -154,7 +154,6 @@ export class LocalSearchSite {
     }
 
     this.injectStyles(config)
-    this.markNavigation()
     this.applyManipulations(config)
 
     console.log(`[rex-local-search] Manipulations applied.`)
@@ -175,10 +174,6 @@ export class LocalSearchSite {
         styleSheet.insertRule(`.${className} { ${config.styles[className]} }`)
       }
     }
-  }
-
-  markNavigation() {
-    // Sites that tag a navigation element label it here.
   }
 
   detectPack(config:REXLocalSearchSiteConfiguration):Promise<boolean> {
