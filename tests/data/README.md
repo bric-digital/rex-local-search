@@ -16,6 +16,7 @@ Each page was scrubbed before it was saved here:
 | `plumbers-near-me.html` | Local pack labelled "Businesses" |
 | `starbucks-near-me.html` | Local pack labelled "Locations" |
 | `seaworld-san-diego.html` | Full-width single-business panel at the top, and a right-column panel |
+| `salernos-pizza-oak-park.html` | Full-width panel of a restaurant, with the price before the category. Keeps Google's real text. |
 | `joes-pizza-nyc-times-square.html` | Narrow single-business panel in the right column |
 | `hotels-in-new-york.html` | Hotels pack with dates, prices and map, and a second "More hotels" pack |
 | `things-to-do-in-nyc.html` | "Top sights" and "Top experiences" panels |

@@ -90,7 +90,7 @@ rex-page-manipulation acts only when its `enabled` is `true`, and only if the ex
 
 The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a sign of a business, so a panel about a person or a film is left as it is. For the narrow panel the sign is a Places link (`/maps/place/`). For the full-width panel it is a place ID (`data-fid`) in the header or a Places link in the block after it: on some pages the only Places link is inside the interactive map, which Google adds after the page loads and sometimes much later. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
 
-- `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
+- `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location. In the full-width panel it is the first plain text after a separator dot, so a price before it is skipped.
 - `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
 - `breadcrumb`: `Maps`; `link`: the panel's Places link, or a link made from the panel's name and place ID when it has none; `image`: the first image in the panel.
 - `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.

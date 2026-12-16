@@ -3,6 +3,8 @@ import { AD_MARKERS, FULL_WIDTH_PANEL, NARROW_PANEL, loadDeckPage, setConfigurat
 
 const FULL_WIDTH_PAGE = { name: 'seaworld-san-diego', query: 'seaworld san diego' }
 
+const FULL_WIDTH_PRICE_PAGE = { name: 'salernos-pizza-oak-park', query: 'salernos pizza oak park' }
+
 const FULL_WIDTH_NO_HOURS_PAGE = { name: 'variants/seaworld-san-diego-no-hours', query: 'seaworld san diego' }
 
 const FULL_WIDTH_NO_ADDRESS_NO_HOURS_PAGE = { name: 'variants/seaworld-san-diego-no-address-no-hours', query: 'seaworld san diego' }
@@ -175,6 +177,12 @@ test.describe('REX Local Search single-business panels', () => {
     const categoryAndLocation = before.subtitleSpans[2]
 
     await expect(page.locator(`${CARD} h3`).first()).toHaveText(`${before.name} - ${categoryAndLocation}`)
+  })
+
+  test('its title names the category when the price comes before it', async ({ page, serviceWorker }) => {
+    const before = await treatPage(page, serviceWorker, FULL_WIDTH_PRICE_PAGE, FULL_WIDTH_PANEL)
+
+    await expect(page.locator(`${CARD} h3`).first()).toHaveText(`${before.name} - Italian restaurant`)
   })
 
   test('its snippet has two lines, the second with the rating', async ({ page, serviceWorker }) => {

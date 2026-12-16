@@ -16,6 +16,10 @@ const PANEL_MEDIA = `${PANEL_HEADER} + div:is(:has(${PLACES_LINK}), :has([data-k
 
 const RIGHT_COLUMN_PANEL_BLOCKS = `#rhs [data-rpos]:has([data-kpid])${WITHOUT_AD}`
 
+const PLAIN_TEXT = 'span:not(:empty):not(:has(*))'
+
+const PANEL_CATEGORY = `[data-attrid="subtitle"] > ${PLAIN_TEXT} + ${PLAIN_TEXT}`
+
 const PANEL_FIELDS = {
   name: PANEL_NAME,
   address: '[data-md="1002"] [data-local-attribute] > span:last-child',
@@ -38,7 +42,7 @@ const GOOGLE_ACTION_DEFAULTS:{[kind:string]: Partial<REXLocalSearchCollapseActio
     placement: 'in_place',
     fields: {
       ...PANEL_FIELDS,
-      subtitle: '[data-attrid="subtitle"] > span:nth-child(4)',
+      subtitle: PANEL_CATEGORY,
       rating: '[data-attrid="subtitle"] > :nth-child(-n+2)'
     },
     parts: [PANEL_MEDIA, RIGHT_COLUMN_PANEL_BLOCKS]
