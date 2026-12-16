@@ -63,6 +63,12 @@ export interface REXLocalSearchSiteSelectorConfiguration {
   pack_rows?: string,
   results?: string,
   location_line?: string,
+  navigation?: string,
+  filter_chips?: string,
+  ad_markers?: string,
+  panel_name?: string,
+  place_id?: string,
+  place_id_attribute?: string,
 }
 
 export interface REXLocalSearchSiteConfiguration {

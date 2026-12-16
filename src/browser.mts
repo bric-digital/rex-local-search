@@ -143,6 +143,8 @@ class LocalSearchModule extends REXClientModule {
             Object.assign(config, siteConfig)
           }
 
+          site.setup(config)
+
           this.processSite(site, config)
             .catch((error) => {
               console.error('[rex-local-search] Could not process the page.', error)
