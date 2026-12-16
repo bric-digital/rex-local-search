@@ -67,7 +67,7 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
     {
       "base_url": "https://www.google.com/search",
       "actions": [
-        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):has(+ div a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):is(:has([data-fid^=\"0x\"]), :has(+ div a[href^=\"/maps/place/\"]))", "class_name": "rex-serp-business-panel" },
         { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel-narrow" }
       ]
     }
@@ -88,11 +88,11 @@ rex-page-manipulation tags the panels with `add_class` rules, and rex-local-sear
 
 rex-page-manipulation acts only when its `enabled` is `true`, and only if the extension loads its browser part. `local_search` also needs `"enabled": true` and its `sites` entry, as in "Query variants" below.
 
-The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a Places link (`/maps/place/`), the sign of a business, so a panel about a person or a film is left as it is. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a sign of a business, so a panel about a person or a film is left as it is. For the narrow panel the sign is a Places link (`/maps/place/`). For the full-width panel it is a place ID (`data-fid`) in the header or a Places link in the block after it: on some pages the only Places link is inside the interactive map, which Google adds after the page loads and sometimes much later. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
 
 - `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location.
 - `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
-- `breadcrumb`: `Maps`; `link`: the panel's Places link; `image`: the first image in the panel.
+- `breadcrumb`: `Maps`; `link`: the panel's Places link, or a link made from the panel's name and place ID when it has none; `image`: the first image in the panel.
 - `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
 - `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A right-column part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
 

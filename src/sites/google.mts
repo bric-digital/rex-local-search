@@ -1,7 +1,7 @@
 import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
 import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
-import { AD_MARKERS, googleActionDefaults } from './google-action-defaults.mjs'
+import { AD_MARKERS, PANEL_NAME, PLACE_ID, googleActionDefaults } from './google-action-defaults.mjs'
 
 const DEFAULT_PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
 
@@ -307,7 +307,7 @@ export class GoogleLocalSite extends LocalSearchSite {
       title: this.actionTitle(parameters, valueOf),
       snippet: snippet,
       breadcrumbPath: parameters.breadcrumb ?? '',
-      link: this.actionLink(scopes, parameters.link),
+      link: this.actionLink(scopes, parameters.link) || this.placeLink(element),
       image: this.actionImage(element, scopes, parameters.image),
       icon: this.actionImage(element, scopes, parameters.icon),
       parts: parts,
@@ -437,6 +437,17 @@ export class GoogleLocalSite extends LocalSearchSite {
     }
 
     return this.firstMatch(scopes, linkSelector)?.getAttribute('href') ?? ''
+  }
+
+  placeLink(panel:HTMLElement):string {
+    const name = panel.querySelector(PANEL_NAME)?.textContent?.trim() ?? ''
+    const placeId = panel.querySelector(PLACE_ID)?.getAttribute('data-fid') ?? ''
+
+    if (name === '' || placeId === '') {
+      return ''
+    }
+
+    return `/maps/place/${encodeURIComponent(name)}/data=!4m2!3m1!1s${placeId}`
   }
 
   actionImage(element:HTMLElement, scopes:HTMLElement[], source:string|undefined):string|null {

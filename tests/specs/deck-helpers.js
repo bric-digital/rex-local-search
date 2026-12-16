@@ -9,7 +9,7 @@ const DONE_CLASS = 'rex-local-search-done'
 
 export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
 
-export const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"]):has(+ div a[href^="/maps/place/"])'
+export const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"]):is(:has([data-fid^="0x"]), :has(+ div a[href^="/maps/place/"]))'
 
 export const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])'
 

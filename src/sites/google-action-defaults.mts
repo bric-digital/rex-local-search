@@ -6,14 +6,18 @@ const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
 
 const PLACES_LINK = 'a[href^="/maps/place/"]'
 
-const PANEL_HEADER = `[role="main"] > div:has([data-attrid="title"]):has(+ div ${PLACES_LINK})`
+export const PANEL_NAME = '[data-attrid="title"]'
 
-const PANEL_MEDIA = `${PANEL_HEADER} + div:has(${PLACES_LINK})`
+export const PLACE_ID = '[data-fid^="0x"]'
+
+const PANEL_HEADER = `[role="main"] > div:has(${PANEL_NAME}):is(:has(${PLACE_ID}), :has(+ div ${PLACES_LINK}))`
+
+const PANEL_MEDIA = `${PANEL_HEADER} + div:is(:has(${PLACES_LINK}), :has([data-kpid])):not(:has(#rso))`
 
 const RIGHT_COLUMN_PANEL_BLOCKS = `#rhs [data-rpos]:has([data-kpid])${WITHOUT_AD}`
 
 const PANEL_FIELDS = {
-  name: '[data-attrid="title"]',
+  name: PANEL_NAME,
   address: '[data-md="1002"] [data-local-attribute] > span:last-child',
   hours: '[data-md="1005"] > div > div > [role="button"][aria-expanded="false"]'
 }
