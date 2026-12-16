@@ -9,6 +9,12 @@ const DEFAULT_PACK_ROWS_SELECTOR = '[data-record-click-time]'
 
 const DEFAULT_RESULTS_SELECTOR = '[data-rpos]'
 
+const DEFAULT_NAVIGATION_SELECTOR = 'div[role="navigation"]'
+
+const DEFAULT_FILTER_CHIPS_SELECTOR = '[role="listitem"] > a[aria-label^="Add "], [role="listitem"] > a[aria-label^="Remove "]'
+
+const DEFAULT_PLACE_ID_ATTRIBUTE = 'data-fid'
+
 const DEFAULT_LOCATION_LINE_SELECTOR = '[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *)'
 
 const WEB_RESULTS_HOSTS = ['www.google.com', 'google.com']
@@ -163,12 +169,14 @@ export class GoogleLocalSite extends LocalSearchSite {
       const packRowsSelector = config.selectors?.pack_rows ?? DEFAULT_PACK_ROWS_SELECTOR
       const resultsSelector = config.selectors?.results ?? DEFAULT_RESULTS_SELECTOR
       const locationLineSelector = config.selectors?.location_line ?? DEFAULT_LOCATION_LINE_SELECTOR
+      const navigationSelector = config.selectors?.navigation ?? DEFAULT_NAVIGATION_SELECTOR
+      const filterChipsSelector = config.selectors?.filter_chips ?? DEFAULT_FILTER_CHIPS_SELECTOR
 
       // 0. Find rex-navigation
 
       let foundNavigation:boolean = false
 
-      for (const element of document.querySelectorAll('div[role="navigation"]')) {
+      for (const element of document.querySelectorAll(navigationSelector)) {
         if (foundNavigation === false) {
           element.parentElement?.classList.add('rex-local-search-navigation')
           foundNavigation = true
@@ -225,7 +233,7 @@ export class GoogleLocalSite extends LocalSearchSite {
       }
 
       if (widgetsFound > 0) {
-        this.detectFilterChips()
+        this.detectFilterChips(filterChipsSelector)
         this.detectLocationLine(locationLineSelector)
       }
 
@@ -261,8 +269,8 @@ export class GoogleLocalSite extends LocalSearchSite {
     })
   }
 
-  detectFilterChips() {
-    const chip = document.querySelector('[role="listitem"] > a[aria-label^="Add "], [role="listitem"] > a[aria-label^="Remove "]')
+  detectFilterChips(selector:string) {
+    const chip = document.querySelector(selector)
 
     chip?.closest('[role="list"]')?.classList.add('rex-local-search-filters')
   }
@@ -356,7 +364,9 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   holdsAd(scopes:HTMLElement[]):boolean {
-    return scopes.some((scope) => scope.matches(AD_MARKERS) || scope.querySelector(AD_MARKERS) !== null)
+    const adMarkers = this.config?.selectors?.ad_markers ?? AD_MARKERS
+
+    return scopes.some((scope) => scope.matches(adMarkers) || scope.querySelector(adMarkers) !== null)
   }
 
   firstMatch(scopes:HTMLElement[], selector:string):HTMLElement|null {
@@ -440,8 +450,11 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   placeLink(panel:HTMLElement):string {
-    const name = panel.querySelector(PANEL_NAME)?.textContent?.trim() ?? ''
-    const placeId = panel.querySelector(PLACE_ID)?.getAttribute('data-fid') ?? ''
+    const selectors = this.config?.selectors
+    const placeIdAttribute = selectors?.place_id_attribute ?? DEFAULT_PLACE_ID_ATTRIBUTE
+
+    const name = panel.querySelector(selectors?.panel_name ?? PANEL_NAME)?.textContent?.trim() ?? ''
+    const placeId = panel.querySelector(selectors?.place_id ?? PLACE_ID)?.getAttribute(placeIdAttribute) ?? ''
 
     if (name === '' || placeId === '') {
       return ''
@@ -463,7 +476,8 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   packKind(pack:HTMLElement):string {
-    const labelled = pack.matches(DEFAULT_PACK_SELECTOR) ? pack : pack.querySelector(DEFAULT_PACK_SELECTOR)
+    const packSelector = this.config?.selectors?.pack ?? DEFAULT_PACK_SELECTOR
+    const labelled = pack.matches(packSelector) ? pack : pack.querySelector(packSelector)
     const label = labelled?.getAttribute('aria-label') ?? ''
     const separatorIndex = label.indexOf(':')
 

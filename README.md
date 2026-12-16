@@ -4,7 +4,7 @@ Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https
 
 ## Selectors
 
-Each site finds the local pack and the results with CSS selectors it carries as defaults. A site's `selectors` replaces any of them, so a change in the search engine's markup is fixed in configuration rather than in a new extension release.
+Each site finds the local pack, the results and the other parts of the page it reads with CSS selectors it carries as defaults. A site's `selectors` replaces any of them, so a change in the search engine's markup is fixed in configuration rather than in a new extension release.
 
 ```json
 "sites": {
@@ -13,13 +13,21 @@ Each site finds the local pack and the results with CSS selectors it carries as 
       "pack": "div[aria-label*=\" Location results for \"]",
       "pack_rows": "[data-record-click-time]",
       "results": "[data-rpos]",
-      "location_line": "[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role=\"contentinfo\"], [role=\"contentinfo\"] *)"
+      "location_line": "[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role=\"contentinfo\"], [role=\"contentinfo\"] *)",
+      "navigation": "div[role=\"navigation\"]",
+      "filter_chips": "[role=\"listitem\"] > a[aria-label^=\"Add \"], [role=\"listitem\"] > a[aria-label^=\"Remove \"]",
+      "ad_markers": "[data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]",
+      "panel_name": "[data-attrid=\"title\"]",
+      "place_id": "[data-fid^=\"0x\"]",
+      "place_id_attribute": "data-fid"
     }
   }
 }
 ```
 
-The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack. `location_line` finds the line that shows the searcher's location above the pack, and not the one in the page footer.
+The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack. `location_line` finds the line that shows the searcher's location above the pack, and not the one in the page footer. The text before the colon in the label of the element `pack` finds, such as "Places", is the pack's kind.
+
+`navigation` finds the search engine's navigation bar; its parent gets the class `rex-local-search-navigation`. `filter_chips` finds a filter chip above the local pack; the list that holds it gets the class `rex-local-search-filters`. Manipulations can hide either one. `ad_markers` decides whether a treated element holds an ad (see Page elements). When a business panel has no Places link, the treated result links to Google Maps using the panel's name, which `panel_name` finds, and its place ID, which is the `place_id_attribute` value of the element `place_id` finds.
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is. Any `<style>` element inside what is removed stays at the same place in the page, because Google keeps rules there that other parts of the page use.
 
@@ -41,7 +49,7 @@ Besides the local pack, the module treats elements that `page_elements` rules na
 }
 ```
 
-`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`. An element is treated whether or not it holds an ad. When the element or one of its parts holds an ad marker (`data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link, `/aclk?`), the treated result carries `data-rex-local-search-contains-ads="true"`, so a page record such as rex-page-events-search's `contains_ads` can still see the ad. A local pack's treated result is marked the same way.
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`. An element is treated whether or not it holds an ad. When the element or one of its parts holds an ad marker (by default `data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link, `/aclk?`), the treated result carries `data-rex-local-search-contains-ads="true"`, so a page record such as rex-page-events-search's `contains_ads` can still see the ad. A local pack's treated result is marked the same way.
 
 The other parameters, with their defaults when the kind supplies none:
 

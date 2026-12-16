@@ -28,7 +28,13 @@ class LocalSearchModule extends REXServiceWorkerModule {
               pack: 'CSS selector string. Finds the local pack. Google default: div[aria-label*=" Location results for "].',
               pack_rows: 'CSS selector string. Finds the places inside the local pack. Google default: [data-record-click-time].',
               results: 'CSS selector string. Finds the result blocks; every match that is not the local pack counts as a result. When the pack selector finds nothing, the match that contains a "Local Results" heading is the local pack. Google default: [data-rpos].',
-              location_line: 'CSS selector string. Finds the line that shows the searcher\'s location above the local pack. After collapsing, a container of the pack left with nothing visible but this line is removed. Google default: [data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *).'
+              location_line: 'CSS selector string. Finds the line that shows the searcher\'s location above the local pack. After collapsing, a container of the pack left with nothing visible but this line is removed. Google default: [data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *).',
+              navigation: 'CSS selector string. Finds the navigation bar; the first match\'s parent gets the class rex-local-search-navigation. Google default: div[role="navigation"].',
+              filter_chips: 'CSS selector string. Finds a filter chip above the local pack; the list that holds it gets the class rex-local-search-filters. Google default: [role="listitem"] > a[aria-label^="Add "], [role="listitem"] > a[aria-label^="Remove "].',
+              ad_markers: 'CSS selector string. An element that matches, or holds a match, marks a treated result as containing an ad. Google default: [data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"].',
+              panel_name: 'CSS selector string. Finds a business panel\'s name, used to build its Google Maps link when the panel has no Places link. Google default: [data-attrid="title"].',
+              place_id: 'CSS selector string. Finds the element that carries a business panel\'s place ID, used to build its Google Maps link. Google default: [data-fid^="0x"].',
+              place_id_attribute: 'String. The attribute of the place_id element that holds the place ID. Google default: data-fid.'
             },
             manipulations: {
               '<css class>': {
