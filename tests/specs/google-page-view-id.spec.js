@@ -33,7 +33,7 @@ async function waitForConfiguration(serviceWorker) {
   await expect.poll(() => serviceWorker.evaluate(() => self.rexCorePlugin.fetchConfiguration().then((configuration) => configuration?.local_search !== undefined)), { timeout: 15000 }).toBe(true)
 }
 
-async function prepareVariants(serviceWorker) {
+async function prepareVariants(serviceWorker, variantIds = VARIANT_IDS) {
   await waitForConfiguration(serviceWorker)
 
   await serviceWorker.evaluate(([identifier, ids]) => {
@@ -47,7 +47,7 @@ async function prepareVariants(serviceWorker) {
 
       await self.rexCorePlugin.updateConfiguration(configuration)
     })
-  }, [TEST_IDENTIFIER, VARIANT_IDS])
+  }, [TEST_IDENTIFIER, variantIds])
 }
 
 async function loadResultsPage(page) {
@@ -160,5 +160,25 @@ test.describe('REX Local Search page view id', () => {
     expect(records[1].applied).toBe(records[0].applied)
     expect(records[1].kinds).toEqual(records[0].kinds)
     expect(records[1].url).toBe(records[0].url)
+  })
+
+  cacheTest('an untreated page records its reason again after a back and forward cache return', async ({ page, serviceWorker }) => {
+    await prepareVariants(serviceWorker, [])
+    await page.addInitScript(publishOnLoadAndRestore, ['view-on-load', 'view-restored'])
+    await loadResultsPage(page)
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await page.goto('https://www.example.com/elsewhere')
+    await page.evaluate(() => {
+      setTimeout(() => history.back(), 0)
+    })
+    await expect.poll(() => page.evaluate(() => window.restoredFromCache === true).catch(() => false)).toBe(true)
+
+    const records = await waitForVariantRecords(serviceWorker, 2)
+
+    expect(records.map((record) => [record.reason, record.untreated_reason])).toEqual([
+      ['page_load', 'invalid_variants'],
+      ['page_view_start', 'invalid_variants'],
+    ])
   })
 })
