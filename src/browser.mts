@@ -143,6 +143,8 @@ class LocalSearchModule extends REXClientModule {
             Object.assign(config, siteConfig)
           }
 
+          site.setup(config)
+
           this.processSite(site, config)
             .catch((error) => {
               console.error('[rex-local-search] Could not process the page.', error)
@@ -205,7 +207,7 @@ class LocalSearchModule extends REXClientModule {
 
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
-        return this.findPageElements(site).then((found) => site.detectPack().then(() => found)).then((found) => {
+        return this.findPageElements(site).then((found) => site.detectPack(config).then(() => found)).then((found) => {
           const kinds = foundKinds(site, found)
 
           if (assignment.record_only === true) {
