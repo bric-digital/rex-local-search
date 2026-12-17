@@ -130,6 +130,7 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].pack_found).toBe(true)
     expect(records[0].source).toBe(TEST_IDENTIFIER)
+    expect(records[0]).not.toHaveProperty('untreated_reason')
     expect(records[0].url).toBe('https://www.google.com/search?q=pizza')
     expect(VARIANT_IDS).toContain(records[0].variant)
     expect(records[0].applied).toBe('collapse')
@@ -215,7 +216,7 @@ test.describe('REX Local Search variants', () => {
     expect(records[0]).not.toHaveProperty('applied')
   })
 
-  test('an invalid block falls back to plain manipulations', async ({ page, serviceWorker }) => {
+  test('an invalid block falls back to plain manipulations and records why', async ({ page, serviceWorker }) => {
     await setVariantAssignment(serviceWorker, true, [])
 
     await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
@@ -223,9 +224,42 @@ test.describe('REX Local Search variants', () => {
     await expect(page.locator('[data-rpos="0"]')).toBeHidden({ timeout: 15000 })
     await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(1)
 
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].untreated_reason).toBe('invalid_variants')
+    expect(records[0].url).toBe('https://www.google.com/search?q=pizza')
+    expect(records[0].reason).toBe('page_load')
+    expect(records[0]).toHaveProperty('page_view_id')
+    expect(records[0]).not.toHaveProperty('applied')
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(records[0]).not.toHaveProperty('kinds')
+    expect(records[0]).not.toHaveProperty('pack_found')
+    await expect(page.locator('html.rex-local-search-done')).toHaveCount(1)
+  })
+
+  test('a page that fails records an error reason', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await serviceWorker.evaluate(async () => {
+      const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+      configuration.local_search.sites.google.selectors = { navigation: '[[' }
+
+      await self.rexCorePlugin.updateConfiguration(configuration)
+    })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].untreated_reason).toBe('error')
+    expect(records[0]).not.toHaveProperty('applied')
+    await expect(page.locator('html.rex-local-search-done')).toHaveCount(1)
+
     await page.waitForTimeout(2000)
 
-    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+    expect(await variantRecords(serviceWorker)).toHaveLength(1)
   })
 
   test("assignment off keeps today's behavior", async ({ page, serviceWorker }) => {
@@ -509,7 +543,7 @@ test.describe('REX Local Search variants', () => {
     expect(records[0]).not.toHaveProperty('applied')
   })
 
-  test('record-only with invalid variants leaves the page alone and records nothing', async ({ page, serviceWorker }) => {
+  test('record-only with invalid variants leaves the page alone and records why', async ({ page, serviceWorker }) => {
     await setLocalSearchSettings(serviceWorker, { enabled: false })
     await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
     await page.waitForTimeout(2000)
@@ -521,7 +555,11 @@ test.describe('REX Local Search variants', () => {
     await page.waitForTimeout(3000)
 
     expect(await visiblePage(page)).toEqual(pageWithModuleOff)
-    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].untreated_reason).toBe('invalid_variants')
+    expect(records[0]).not.toHaveProperty('applied')
   })
 
   test('A disabled module leaves the page unchanged.', async ({ page, serviceWorker }) => {

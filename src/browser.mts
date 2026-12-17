@@ -11,6 +11,7 @@ import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
 
 import {
   REXLocalSearchApplied,
+  REXLocalSearchUntreatedReason,
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
   REXLocalSearchVariantConfiguration,
@@ -150,6 +151,8 @@ class LocalSearchModule extends REXClientModule {
               console.error('[rex-local-search] Could not process the page.', error)
 
               this.markDone()
+
+              return this.recordUntreated('error')
             })
        }
       } else {
@@ -187,11 +190,11 @@ class LocalSearchModule extends REXClientModule {
     }
 
     if (validVariants(assignment.variants) === false && assignment.record_only === true) {
-      console.error('[rex-local-search] variant_assignment.variants is not valid. Recording nothing.')
+      console.error('[rex-local-search] variant_assignment.variants is not valid. Leaving the page unchanged.')
 
       this.markDone()
 
-      return Promise.resolve()
+      return this.recordUntreated('invalid_variants')
     }
 
     if (validVariants(assignment.variants) === false) {
@@ -200,6 +203,8 @@ class LocalSearchModule extends REXClientModule {
       return this.treatPageElements(site, config)
         .then(() => {
           this.markDone()
+
+          return this.recordUntreated('invalid_variants')
         })
     }
 
@@ -344,8 +349,6 @@ class LocalSearchModule extends REXClientModule {
   }
 
   recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied, reveal:RevealState):Promise<void> {
-    const nowMs = Date.now()
-
     const packFound = kinds.length > 0
 
     const payload:{[key:string]: string|number|boolean|string[]|null} = {
@@ -364,6 +367,24 @@ class LocalSearchModule extends REXClientModule {
     }
 
     const consoleLine = variantConsoleLine(variant, applied, packFound)
+
+    return this.sendPageRecord(identifier, payload, consoleLine)
+  }
+
+  recordUntreated(untreatedReason:REXLocalSearchUntreatedReason):Promise<void> {
+    return this.fetchIdentifier().then((identifier) => {
+      const payload:{[key:string]: string|number|boolean|string[]|null} = {
+        url: window.location.href,
+        ...readRevealState(),
+        untreated_reason: untreatedReason
+      }
+
+      return this.sendPageRecord(identifier, payload, `[rex-local-search] Untreated: ${untreatedReason}`)
+    })
+  }
+
+  sendPageRecord(identifier:string, payload:{[key:string]: string|number|boolean|string[]|null}, consoleLine:string):Promise<void> {
+    const nowMs = Date.now()
 
     return waitForPageViewId(PAGE_VIEW_WAIT_MS)
       .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
