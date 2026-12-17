@@ -22,7 +22,7 @@ Besides the local pack, the module treats elements that `page_elements` rules na
 }
 ```
 
-`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`.
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`. An element is treated whether or not it holds an ad. When the element or one of its parts holds an ad marker (by default `data-is-ad`, `data-text-ad`, `data-travel-ad`, the "Ads" region or an ad-click link, `/aclk?`), the treated result carries `data-rex-local-search-contains-ads="true"`, so a page record such as rex-page-events-search's `contains_ads` can still see the ad. A local pack's treated result is marked the same way.
 
 The other parameters, with their defaults when the kind supplies none:
 
