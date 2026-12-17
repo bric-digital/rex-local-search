@@ -7,40 +7,48 @@ const TEST_IDENTIFIER = 'rex-local-search-test'
 
 const AI_OVERVIEW = 'section:has(strong:text-is("AI Overview"))'
 
+const PACK_LABEL = 'div[aria-label*=" Location results for "]'
+
 const EXCLUDED_ELEMENTS = [
   {
     title: 'top sights and top experiences stay',
     name: 'things-to-do-in-nyc',
+    elementKinds: [],
     query: 'things to do in nyc',
     selector: 'div[data-rpos]:has([role="heading"]:has-text("Top sights"))'
   },
   {
     title: 'the directions panel stays',
     name: 'boston-to-cambridge-directions',
+    elementKinds: [],
     query: 'boston to cambridge directions',
     selector: '#rso > div:has(div[aria-label^="Directions"])'
   },
   {
     title: 'the standalone AI Overview stays',
     name: 'restaurants-near-me',
+    elementKinds: [],
     query: 'restaurants near me',
     selector: AI_OVERVIEW
   },
   {
     title: 'the AI Overview after People also ask stays',
     name: 'joes-pizza-nyc-times-square',
+    elementKinds: [],
     query: 'joes pizza nyc times square',
     selector: `#rso ${AI_OVERVIEW}`
   },
   {
     title: 'People also ask stays',
     name: 'starbucks-near-me',
+    elementKinds: [],
     query: 'starbucks near me',
     selector: 'div[data-rpos]:has(span[role="heading"]:has-text("People also ask"))'
   },
   {
     title: 'the standalone sponsored tile stays',
     name: 'plumber-near-me',
+    elementKinds: [],
     query: 'plumber near me',
     selector: 'div[role="region"][aria-label="Ads"]'
   }
@@ -73,6 +81,12 @@ function activateSwapVariant(serviceWorker) {
   })
 }
 
+function packKindsOnPage(page) {
+  return page.locator(PACK_LABEL).evaluateAll((packs) => {
+    return packs.map((pack) => pack.getAttribute('aria-label').split(':')[0].trim().toLowerCase())
+  })
+}
+
 function setModuleEnabled(serviceWorker, enabled) {
   return setConfiguration(serviceWorker, (configuration) => {
     configuration.local_search.enabled = enabled
@@ -80,7 +94,7 @@ function setModuleEnabled(serviceWorker, enabled) {
 }
 
 test.describe('REX Local Search excluded elements', () => {
-  for (const { title, name, query, selector } of EXCLUDED_ELEMENTS) {
+  for (const { title, name, query, selector, elementKinds } of EXCLUDED_ELEMENTS) {
     test(title, async ({ page, serviceWorker }) => {
       await setIdentifier(serviceWorker, TEST_IDENTIFIER)
       await setModuleEnabled(serviceWorker, false)
@@ -92,6 +106,8 @@ test.describe('REX Local Search excluded elements', () => {
       expect(before.length).toBeGreaterThan(0)
       expect(before.every((element) => element.visible)).toBe(true)
 
+      const packKinds = await packKindsOnPage(page)
+
       await setModuleEnabled(serviceWorker, true)
       await activateSwapVariant(serviceWorker)
 
@@ -99,6 +115,11 @@ test.describe('REX Local Search excluded elements', () => {
       await waitForDone(page)
 
       await expect.poll(() => localSearchRecords(serviceWorker).then((records) => records.filter((record) => record.name === 'local-search-variant').length), { timeout: 15000 }).toBe(1)
+
+      const records = await localSearchRecords(serviceWorker)
+      const record = records.find((entry) => entry.name === 'local-search-variant')
+
+      expect(record.kinds ?? []).toEqual([...packKinds, ...elementKinds])
 
       const after = await untouchedSnapshot(page, selector)
 

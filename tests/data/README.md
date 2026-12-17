@@ -25,4 +25,10 @@ Each page was scrubbed before it was saved here:
 The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-square.html`.
 
 
+`target/` holds copies for the swap tests. In each, the result with `data-rpos="10"` has every link and the start of each `cite` pointed at `https://WWW.Example-Reviews.com/biz/1`, an example domain written in mixed case:
+
+- `coffee-near-me.html`: a copy of the page of the same name.
+
+`late/seaworld-san-diego.html` is `seaworld-san-diego.html` with a script added that takes out the first result block and puts it back 500 ms after the page loads.
+
 The location line in each page is at ZIP code and city level (the words are made up, the ZIP code and state are kept). A page with a sponsored row inside a pack is still to come.
