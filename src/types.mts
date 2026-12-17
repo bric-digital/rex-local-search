@@ -1,3 +1,5 @@
+import { REXWeightedVariant } from './variant-assignment.mjs'
+
 // "local_search": {
 //   "enabled": true,
 //   "debug": true,
@@ -34,6 +36,18 @@ export interface REXLocalSearchSiteManipulationConfiguration {
   preview?:string
 }
 
+export type REXLocalSearchApplied = 'collapse' | 'none'
+
+export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
+  manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
+}
+
+export interface REXLocalSearchVariantAssignmentConfiguration {
+  enabled?: boolean,
+  record_only?: boolean,
+  variants?: REXLocalSearchVariantConfiguration[],
+}
+
 export interface REXLocalSearchSiteStyleConfiguration {
   [cssClass:string]: string;
 }
@@ -43,6 +57,7 @@ export interface REXLocalSearchSiteConfiguration {
   initial_obscure?: boolean,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
+  variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
 }
 
 export interface REXLocalSearchConfiguration {
@@ -76,11 +91,11 @@ export class LocalSearchSite {
     return false
   }
 
-  detectElements(config:REXLocalSearchSiteConfiguration|undefined) {
+  detectElements(config:REXLocalSearchSiteConfiguration|undefined):Promise<boolean> {
     if (this.onLocalSite() === false) {
       // Undo any obscuring or other pre-manipulation
 
-      return
+      return Promise.resolve(false)
     }
 
     if (config !== undefined) {
@@ -98,14 +113,24 @@ export class LocalSearchSite {
         }
       }
 
-      this.detectLocalWidgets().then(() => {
-        console.log(`[rex-local-search] Widgets detected.`)
-
-        this.applyManipulations(config).then(() => {
+      return this.detectPack().then((packFound) => {
+        return this.applyManipulations(config).then(() => {
           console.log(`[rex-local-search] Manipulations applied.`)
+
+          return packFound
         })
       })
     }
+
+    return Promise.resolve(false)
+  }
+
+  detectPack():Promise<boolean> {
+    return this.detectLocalWidgets().then(() => {
+      console.log(`[rex-local-search] Widgets detected.`)
+
+      return document.querySelector('.rex-local-search-widget') !== null
+    })
   }
 
   preparePage() {

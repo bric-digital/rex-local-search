@@ -29,7 +29,266 @@ async function loadResultsPage(page, serviceWorker, fileName, query = 'pizza') {
   await page.goto(`https://www.google.com/search?q=${encodeURIComponent(query)}`)
 }
 
+async function setVariantAssignment(serviceWorker, enabled, variantIds, recordOnly = false) {
+  await waitForConfiguration(serviceWorker)
+
+  return serviceWorker.evaluate(async ([assignmentEnabled, ids, assignmentRecordOnly]) => {
+    const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+    const google = configuration.local_search.sites.google
+
+    const variants = ids.map((id) => {
+      return { id, weight: 1, manipulations: google.manipulations }
+    })
+
+    google.variant_assignment = { enabled: assignmentEnabled, variants }
+
+    if (assignmentRecordOnly === true) {
+      google.variant_assignment.record_only = true
+    }
+
+    await self.rexCorePlugin.updateConfiguration(configuration)
+
+    return variants
+  }, [enabled, variantIds, recordOnly])
+}
+
+function visiblePage(page) {
+  return page.evaluate(() => {
+    return {
+      text: document.body.innerText,
+      styleElements: document.querySelectorAll('style').length
+    }
+  })
+}
+
+async function setIdentifier(serviceWorker, identifier) {
+  const outcome = await serviceWorker.evaluate((newIdentifier) => {
+    return new Promise((resolve) => {
+      self.rexCorePlugin.handleMessage({ messageType: 'setIdentifier', identifier: newIdentifier }, {}, (responses) => {
+        resolve(responses[0]?.outcome)
+      })
+    })
+  }, identifier)
+
+  expect(outcome).toBe('success')
+}
+
+function variantRecords(serviceWorker) {
+  return serviceWorker.evaluate(() => self.loggedEvents.filter((event) => event.name === 'local-search-variant'))
+}
+
+async function waitForVariantRecords(serviceWorker, count) {
+  await expect.poll(() => variantRecords(serviceWorker).then((records) => records.length), { timeout: 15000 }).toBe(count)
+
+  return variantRecords(serviceWorker)
+}
+
+const VARIANT_IDS = ['collapse', 'collapse_and_reorder']
+
+const TEST_IDENTIFIER = 'rex-local-search-test'
+
 test.describe('REX Local Search variants', () => {
+  test('a page with a pack gets a variant and one record', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(true)
+    expect(records[0].source).toBe(TEST_IDENTIFIER)
+    expect(records[0].url).toBe('https://www.google.com/search?q=pizza')
+    expect(VARIANT_IDS).toContain(records[0].variant)
+    expect(records[0].applied).toBe('collapse')
+
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden()
+
+    await page.waitForTimeout(2000)
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(1)
+  })
+
+  test('the variant matches assignVariant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    const variants = await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    const expected = await serviceWorker.evaluate(([key, allVariants]) => self.assignVariant(key, allVariants), [`${TEST_IDENTIFIER}|pizza`, variants])
+
+    expect(records[0].variant).toBe(expected)
+  })
+
+  test('case and spacing do not change the variant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', 'pizza near me')
+
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', 'Pizza  near  ME')
+
+    const records = await waitForVariantRecords(serviceWorker, 2)
+
+    expect(VARIANT_IDS).toContain(records[0].variant)
+    expect(records[1].variant).toBe(records[0].variant)
+  })
+
+  test('reloading gives the same variant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await page.reload()
+
+    const records = await waitForVariantRecords(serviceWorker, 2)
+
+    expect(VARIANT_IDS).toContain(records[0].variant)
+    expect(records[1].variant).toBe(records[0].variant)
+  })
+
+  test('without an identifier the pack is collapsed and the record has no variant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, '')
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(true)
+    expect(records[0].source).toBe('')
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(records[0].applied).toBe('collapse')
+
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden()
+  })
+
+  test('a page without a pack records pack_found false', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-no-local-pack.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(false)
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(records[0]).not.toHaveProperty('applied')
+  })
+
+  test('an invalid block falls back to plain manipulations', async ({ page, serviceWorker }) => {
+    await setVariantAssignment(serviceWorker, true, [])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden({ timeout: 15000 })
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(1)
+
+    await page.waitForTimeout(2000)
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
+  test("assignment off keeps today's behavior", async ({ page, serviceWorker }) => {
+    await setVariantAssignment(serviceWorker, false, VARIANT_IDS)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden({ timeout: 15000 })
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(1)
+
+    await page.waitForTimeout(2000)
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
+  test('record-only leaves the page as it is with the module off', async ({ page, serviceWorker }) => {
+    await setLocalSearchSettings(serviceWorker, { enabled: false })
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+    await page.waitForTimeout(2000)
+    const pageWithModuleOff = await visiblePage(page)
+
+    await setLocalSearchSettings(serviceWorker, { enabled: true })
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS, true)
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+    await waitForVariantRecords(serviceWorker, 1)
+
+    expect(await visiblePage(page)).toEqual(pageWithModuleOff)
+    await expect(page.locator('[data-rpos="0"]')).toBeVisible()
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
+  })
+
+  test('record-only sends one record with applied none', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS, true)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(true)
+    expect(VARIANT_IDS).toContain(records[0].variant)
+    expect(records[0].applied).toBe('none')
+
+    await page.waitForTimeout(2000)
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(1)
+  })
+
+  test('record-only gives the same variant as normal mode', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', 'pizza near me')
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS, true)
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', 'pizza near me')
+    const records = await waitForVariantRecords(serviceWorker, 2)
+
+    expect(records[0].applied).toBe('collapse')
+    expect(records[1].applied).toBe('none')
+    expect(VARIANT_IDS).toContain(records[0].variant)
+    expect(records[1].variant).toBe(records[0].variant)
+  })
+
+  test('record-only on a page without a pack records pack_found false', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS, true)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-no-local-pack.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].pack_found).toBe(false)
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(records[0]).not.toHaveProperty('applied')
+  })
+
+  test('record-only with invalid variants leaves the page alone and records nothing', async ({ page, serviceWorker }) => {
+    await setLocalSearchSettings(serviceWorker, { enabled: false })
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+    await page.waitForTimeout(2000)
+    const pageWithModuleOff = await visiblePage(page)
+
+    await setLocalSearchSettings(serviceWorker, { enabled: true })
+    await setVariantAssignment(serviceWorker, true, [], true)
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+    await page.waitForTimeout(3000)
+
+    expect(await visiblePage(page)).toEqual(pageWithModuleOff)
+    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
   test('A disabled module leaves the page unchanged.', async ({ page, serviceWorker }) => {
     await setLocalSearchSettings(serviceWorker, { enabled: false })
 
