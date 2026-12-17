@@ -166,7 +166,7 @@ Variant assignment is off by default. When `variant_assignment.enabled` is not `
 }
 ```
 
-Each variant has an `id`, a `weight` and its own `manipulations`, which replace the site's `manipulations` on pages assigned that variant. Weights are any positive numbers; a variant's share is its weight divided by the total. An invalid `variants` list is logged as an error and the site `manipulations` apply.
+Each variant has an `id`, a `weight` and its own `manipulations`, which replace the site's `manipulations` on pages assigned that variant. Weights are any positive numbers; a variant's share is its weight divided by the total. An invalid `variants` list is logged as an error, the site `manipulations` apply, and the record has `untreated_reason: invalid_variants`.
 
 A variant is chosen from a hash of the participant identifier and the normalized query (lowercase, trimmed, whitespace collapsed), so the same participant gets the same variant for the same query on every visit, and different participants are assigned independently.
 
@@ -174,7 +174,7 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 ### Record only
 
-`variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
+`variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error, the page is left as it is, and the record has `untreated_reason: invalid_variants`.
 
 The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules, the same `local_search.page_elements` and the same site `selectors` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
@@ -182,11 +182,12 @@ The comparison group's configuration also carries the same rex-page-manipulation
 
 The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged apart from the done marker and produce no record.
 
-Each results page produces one `local-search-variant` record, with the participant identifier as `source`, and one more each time the person returns to the page through the back and forward cache. The payload holds:
+Each results page produces one `local-search-variant` record, with the participant identifier as `source`, and one more each time the person returns to the page through the back and forward cache. A page the module could not treat produces the same record with `untreated_reason`. The payload holds:
 
 - `url`: the results page address.
 - `page_view_id`: the results page view the record belongs to, as rex-page-events-search publishes it (see "Page view" below), or null when no page view was published within 2 seconds.
 - `reason`: `page_load` for the record made when the page loaded, `page_view_start` for a record made when the page was restored from the back and forward cache. A restored page keeps the variant, kinds and applied value it had, so those fields repeat the first record's.
+- `untreated_reason`: present only on a page the module left untreated. `invalid_variants`: `variant_assignment.variants` is not valid (the site `manipulations` apply unless `record_only` is true). `error`: the module stopped with an error. Such a record has `url`, `page_view_id`, `reason` and the reveal fields (`ready_ms`, `revealed_ms`, `revealed_by`, `timed_out`), and no `pack_found`, `kinds`, `variant` or `applied`.
 - `pack_found`: whether the page had a local pack or an element a `page_elements` action found, whether or not it was then treated. Record-only and treated pages are judged the same way.
 - `kinds`: the kind of each local pack and found element, in page order as the page was before any treatment, such as `["business_panel", "places"]`. A treated result placed `top_of_results` is still listed where its element was. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
