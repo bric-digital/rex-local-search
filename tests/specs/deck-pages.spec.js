@@ -12,6 +12,7 @@ const MULTI_BUSINESS_PAGES = [
 const OTHER_PAGES = [
   { name: 'seaworld-san-diego', query: 'seaworld san diego' },
   { name: 'joes-pizza-nyc-times-square', query: 'joes pizza nyc times square' },
+  { name: 'hotels-in-new-york', query: 'hotels in new york' },
   { name: 'things-to-do-in-nyc', query: 'things to do in nyc' },
   { name: 'boston-to-cambridge-directions', query: 'boston to cambridge directions' },
   { name: 'plumber-near-me', query: 'plumber near me' },

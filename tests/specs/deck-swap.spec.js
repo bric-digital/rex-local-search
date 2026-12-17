@@ -26,7 +26,8 @@ const COLLAPSE_RESULTS = { 'rex-local-search-result': { operation: 'collapse' } 
 const SWAP_PAGES = [
   { kind: 'places', name: 'target/coffee-near-me', query: 'coffee near me' },
   { kind: 'business_panel', name: 'target/seaworld-san-diego', query: 'seaworld san diego' },
-  { kind: 'business_panel_narrow', name: 'target/joes-pizza-nyc-times-square', query: 'joes pizza nyc times square' }
+  { kind: 'business_panel_narrow', name: 'target/joes-pizza-nyc-times-square', query: 'joes pizza nyc times square' },
+  { kind: 'hotels', name: 'target/hotels-in-new-york', query: 'hotels in new york' }
 ]
 
 function setIdentifier(serviceWorker, identifier) {

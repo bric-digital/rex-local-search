@@ -28,7 +28,8 @@ function actionsWithClass(actions, className) {
 test('the README\'s add_class rules are the ones the tests configure', async () => {
   const blocks = await readmeJsonBlocks()
   const panels = blocks.find((block) => block.page_manipulation !== undefined)
-  const readmeActions = panels.page_manipulation.page_elements[0].actions
+  const hotels = blocks.filter((block) => block.class_name === 'rex-serp-hotel-pack')
+  const readmeActions = [...panels.page_manipulation.page_elements[0].actions, ...hotels]
 
   for (const testAction of TAG_ELEMENTS.actions) {
     expect(actionsWithClass(readmeActions, testAction.class_name)).toEqual(actionsWithClass(TAG_ELEMENTS.actions, testAction.class_name))
@@ -50,8 +51,9 @@ test('the README\'s rex-page-manipulation section is enabled, as the tests confi
 test('the README\'s collapse actions are the ones the tests configure', async () => {
   const blocks = await readmeJsonBlocks()
   const panels = blocks.find((block) => block.page_manipulation !== undefined)
+  const hotels = blocks.find((block) => block.kind === 'hotels')
 
-  expect(panels.local_search.page_elements[0].actions).toEqual(TREAT_ELEMENTS.actions)
+  expect([...panels.local_search.page_elements[0].actions, hotels]).toEqual(TREAT_ELEMENTS.actions)
   expect(panels.page_manipulation.page_elements[0].base_url).toBe(TAG_ELEMENTS.base_url)
   expect(panels.local_search.page_elements[0].base_url).toBe(TREAT_ELEMENTS.base_url)
 })
