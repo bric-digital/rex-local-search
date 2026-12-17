@@ -113,6 +113,20 @@ async function setReorderVariant(serviceWorker, targetWebsites = TARGET_WEBSITES
   }, targetWebsites)
 }
 
+// Stands in for rex-page-manipulation's hide rule waiting for html.rex-local-search-done: when the done marker
+// appears, it reveals the page the way that module does.
+function revealWhenDone() {
+  new MutationObserver(() => {
+    const html = document.documentElement
+
+    if (html !== null && html.classList.contains('rex-local-search-done') && html.classList.contains('rex-page-revealed') === false) {
+      html.classList.add('rex-page-revealed')
+      html.setAttribute('data-rex-revealed-ms', '1')
+      html.setAttribute('data-rex-revealed-by', 'match')
+    }
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true })
+}
+
 const TARGET_WEBSITES = ['example-reviews.com', 'example-guide.com']
 
 const VARIANT_IDS = ['collapse', 'collapse_and_reorder']
@@ -234,7 +248,22 @@ test.describe('REX Local Search variants', () => {
     expect(records[0]).not.toHaveProperty('variant')
     expect(records[0]).not.toHaveProperty('kinds')
     expect(records[0]).not.toHaveProperty('pack_found')
+    expect(records[0].page_changed).toBe(true)
     await expect(page.locator('html.rex-local-search-done')).toHaveCount(1)
+  })
+
+  test('an untreated record reads the reveal state before the done marker reveals the page', async ({ page, serviceWorker }) => {
+    await page.addInitScript(revealWhenDone)
+    await setVariantAssignment(serviceWorker, true, [])
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    await expect(page.locator('html.rex-page-revealed[data-rex-revealed-by="match"]')).toHaveCount(1)
+    expect(records[0].untreated_reason).toBe('invalid_variants')
+    expect(records[0].timed_out).toBe(false)
+    expect(records[0].revealed_by).toBeNull()
   })
 
   test('a page that fails records an error reason', async ({ page, serviceWorker }) => {
@@ -255,11 +284,34 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].untreated_reason).toBe('error')
     expect(records[0]).not.toHaveProperty('applied')
+    expect(records[0].page_changed).toBe(false)
     await expect(page.locator('html.rex-local-search-done')).toHaveCount(1)
 
     await page.waitForTimeout(2000)
 
     expect(await variantRecords(serviceWorker)).toHaveLength(1)
+  })
+
+  test('an error after the page started changing records page_changed true', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+
+    await serviceWorker.evaluate(async () => {
+      const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+      const google = configuration.local_search.sites.google
+
+      google.styles = { ...(google.styles ?? {}), 'rex-untreated-valid': 'color: inherit', 'rex-untreated-invalid': '} x {' }
+
+      await self.rexCorePlugin.updateConfiguration(configuration)
+    })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].untreated_reason).toBe('error')
+    expect(records[0].page_changed).toBe(true)
   })
 
   test('a failing page with assignment off records nothing', async ({ page, serviceWorker }) => {
@@ -580,6 +632,7 @@ test.describe('REX Local Search variants', () => {
 
     expect(records[0].untreated_reason).toBe('invalid_variants')
     expect(records[0]).not.toHaveProperty('applied')
+    expect(records[0].page_changed).toBe(false)
   })
 
   test('A disabled module leaves the page unchanged.', async ({ page, serviceWorker }) => {
