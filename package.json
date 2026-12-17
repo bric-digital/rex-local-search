@@ -1,6 +1,6 @@
 {
     "name": "@bric/rex-local-search",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "REX module that manipulates local search and mapping widgets.",
     "keywords": [
         "extension",
@@ -36,8 +36,8 @@
         "release:tag": "node scripts/tag-release.mjs"
     },
     "dependencies": {
-        "@bric/rex-core": "github:bric-digital/rex-core#v0.1.0",
-        "@bric/rex-types": "github:bric-digital/rex-types",
+        "@bric/rex-core": "github:bric-digital/rex-core#messaging-refactor",
+        "@bric/rex-types": "github:bric-digital/rex-types#messaging-refactor",
         "check-types": "^11.2.3",
         "chrome-types": "^0.1.465",
         "psl": "^1.15.0"
