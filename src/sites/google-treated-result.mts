@@ -139,6 +139,10 @@ function showsMoreThanLocationLine(element:HTMLElement):boolean {
   return false
 }
 
+function removeKeepingStyles(element:HTMLElement) {
+  element.replaceWith(...element.querySelectorAll('style'))
+}
+
 function removeEmptyContainers(container:HTMLElement) {
   let emptyContainer:HTMLElement|null = null
   let candidate:HTMLElement|null = container
@@ -148,13 +152,15 @@ function removeEmptyContainers(container:HTMLElement) {
     candidate = candidate.parentElement
   }
 
-  emptyContainer?.remove()
+  if (emptyContainer !== null) {
+    removeKeepingStyles(emptyContainer)
+  }
 }
 
 function removeReplaced(replaced:HTMLElement) {
   const container = replaced.parentElement
 
-  replaced.remove()
+  removeKeepingStyles(replaced)
 
   if (container !== null) {
     removeEmptyContainers(container)
