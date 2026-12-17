@@ -9,6 +9,8 @@ const TREATED_ATTRIBUTE = 'data-rex-local-search-treated'
 
 const TAGGING_DONE_CLASS = 'rex-page-manipulation-done'
 
+const TAGGING_SETTLE_MS = 300
+
 export function actionSelector(action:REXLocalSearchCollapseAction, engine:string):string|null {
   if (action.selectors !== undefined && action.selectors[engine] !== undefined) {
     return action.selectors[engine]
@@ -51,7 +53,7 @@ export function waitForElements(selector:string, deadlineMs:number):Promise<HTML
 
     const currentMatches = matchingElements(selector)
 
-    if (currentMatches.length > 0 || taggingIsDone()) {
+    if (currentMatches.length > 0) {
       resolve(currentMatches)
 
       return
@@ -66,25 +68,43 @@ export function waitForElements(selector:string, deadlineMs:number):Promise<HTML
     }
 
     let deadlineTimeout = 0
+    let settleTimeout = 0
+
+    const finish = (matches:HTMLElement[]) => {
+      observer.disconnect()
+      window.clearTimeout(deadlineTimeout)
+      window.clearTimeout(settleTimeout)
+
+      resolve(matches)
+    }
+
+    const finishWhenTaggingSettles = () => {
+      if (taggingIsDone() === false) {
+        return
+      }
+
+      window.clearTimeout(settleTimeout)
+
+      settleTimeout = window.setTimeout(() => finish(matchingElements(selector)), TAGGING_SETTLE_MS)
+    }
 
     const observer = new MutationObserver(() => {
       const matches = matchingElements(selector)
 
-      if (matches.length > 0 || taggingIsDone()) {
-        observer.disconnect()
-        window.clearTimeout(deadlineTimeout)
+      if (matches.length > 0) {
+        finish(matches)
 
-        resolve(matches)
+        return
       }
+
+      finishWhenTaggingSettles()
     })
 
     observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 
-    deadlineTimeout = window.setTimeout(() => {
-      observer.disconnect()
+    deadlineTimeout = window.setTimeout(() => finish([]), remainingMs)
 
-      resolve([])
-    }, remainingMs)
+    finishWhenTaggingSettles()
   })
 }
 
@@ -232,14 +252,4 @@ export function findElements(site:LocalSearchSite, rules:REXLocalSearchPageEleme
   const finds = applicableActions(rules).map((action) => findForAction(site, action, deadlineMs))
 
   return Promise.all(finds).then(flatten)
-}
-
-export function runActions(site:LocalSearchSite, rules:REXLocalSearchPageElementRule[], waitMs:number, change:boolean):Promise<HTMLElement[]> {
-  const deadlineMs = Date.now() + waitMs
-
-  const actionRuns = applicableActions(rules).map((action) => {
-    return findForAction(site, action, deadlineMs).then((found) => handleFound(site, found, change))
-  })
-
-  return Promise.all(actionRuns).then(flatten)
 }
