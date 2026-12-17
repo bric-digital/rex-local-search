@@ -7,6 +7,28 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data
 
 const DONE_CLASS = 'rex-local-search-done'
 
+export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
+
+export const FULL_WIDTH_PANEL = '[role="main"] > div:has([data-attrid="title"]):is(:has([data-fid^="0x"]), :has(+ div a[href^="/maps/place/"]))'
+
+export const NARROW_PANEL = '#rhs [data-rpos]:has([data-attrid="title"]):has(a[href^="/maps/place/"])'
+
+export const TAG_ELEMENTS = {
+  base_url: 'https://www.google.com/search',
+  actions: [
+    { selector: FULL_WIDTH_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel' },
+    { selector: NARROW_PANEL, action: 'add_class', class_name: 'rex-serp-business-panel-narrow' }
+  ]
+}
+
+export const TREAT_ELEMENTS = {
+  base_url: 'https://www.google.com/search',
+  actions: [
+    { action: 'collapse_local_serp', kind: 'business_panel', selector: '.rex-serp-business-panel' },
+    { action: 'collapse_local_serp', kind: 'business_panel_narrow', selector: '.rex-serp-business-panel-narrow' }
+  ]
+}
+
 export async function waitForConfiguration(serviceWorker) {
   await expect.poll(() => serviceWorker.evaluate(() => self.rexCorePlugin.fetchConfiguration().then((configuration) => configuration?.local_search !== undefined)), { timeout: 15000 }).toBe(true)
 }

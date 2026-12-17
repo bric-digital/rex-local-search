@@ -24,17 +24,58 @@ Besides the local pack, the module treats elements that `page_elements` rules na
 
 `collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`.
 
-The other parameters, with their defaults:
+The other parameters, with their defaults when the kind supplies none:
 
 - `placement`: `in_place` puts the treated result where the element was; `top_of_results` puts it first in the results column. Default `in_place`.
-- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty. A snippet line that renders empty is left out, with no blank line. When the title renders empty, the treated result keeps the title of the result it copies.
+- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty. A snippet line that renders empty is left out, with no blank line. A title that renders empty is replaced by the kind's default title, rendered with the same values; if that is empty too, the treated result keeps the title of the result it copies.
 - `fields`: CSS selectors keyed by token name; `{{<name>}}` is the text of the first match. `items`: the rows `{{placelist:N}}` lists. Default none.
 - `link`: a CSS selector for the link whose `href` the treated result uses. Default none.
 - `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
+- `parts`: CSS selectors for other pieces of the same element, looked up after the element and removed with it. Default none.
 
-The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+On Google, the `business_panel` and `business_panel_narrow` kinds supply every parameter but `selector`, as the next section lists, and an action's own values replace them. The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
 
 `wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something, or once rex-page-manipulation has marked the page with `rex-page-manipulation-done`: its `add_class` pass over the parsed page has run, so an element it did not tag is not on the page. An element added after that stays as it is. Without that marker, on a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
+
+## Single-business panels
+
+rex-page-manipulation tags the panels with `add_class` rules, and rex-local-search replaces each tagged panel with one treated result. rex-page-manipulation has no defaults of its own, so the configuration carries these rules:
+
+```json
+"page_manipulation": {
+  "enabled": true,
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "add_class", "selector": "[role=\"main\"] > div:has([data-attrid=\"title\"]):is(:has([data-fid^=\"0x\"]), :has(+ div a[href^=\"/maps/place/\"]))", "class_name": "rex-serp-business-panel" },
+        { "action": "add_class", "selector": "#rhs [data-rpos]:has([data-attrid=\"title\"]):has(a[href^=\"/maps/place/\"])", "class_name": "rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+},
+"local_search": {
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" },
+        { "action": "collapse_local_serp", "kind": "business_panel_narrow", "selector": ".rex-serp-business-panel-narrow" }
+      ]
+    }
+  ]
+}
+```
+
+rex-page-manipulation acts only when its `enabled` is `true`, and only if the extension loads its browser part. `local_search` also needs `"enabled": true` and its `sites` entry, as in "Query variants" below.
+
+The first rule tags the header of the full-width panel at the top of the main column; the second tags the first block of the panel in the right column. Each takes only a panel with a sign of a business, so a panel about a person or a film is left as it is. For the narrow panel the sign is a Places link (`/maps/place/`). For the full-width panel it is a place ID (`data-fid`) in the header or a Places link in the block after it: on some pages the only Places link is inside the interactive map, which Google adds after the page loads and sometimes much later. A panel is treated whether or not it holds an ad. On Google, the `business_panel` and `business_panel_narrow` kinds supply every other action parameter, and an action's own values replace them:
+
+- `title`: `{{name}} - {{subtitle}}`, where the subtitle is the category and location. In the full-width panel it is the first plain text after a separator dot, so a price before it is skipped.
+- `snippet`: `{{address}}. {{hours}}` on the first line and `{{rating}}` on the second. The rating is the panel's own stars and review count, copied as they are. A missing value drops its separator.
+- `breadcrumb`: `Maps`; `link`: the panel's Places link, or a link made from the panel's name and place ID when it has none; `image`: the first image in the panel.
+- `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
+- `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A right-column part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
 
 ## Query variants
 
