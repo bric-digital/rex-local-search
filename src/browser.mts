@@ -151,8 +151,6 @@ class LocalSearchModule extends REXClientModule {
               console.error('[rex-local-search] Could not process the page.', error)
 
               this.markDone()
-
-              return this.recordUntreated('error')
             })
        }
       } else {
@@ -206,6 +204,7 @@ class LocalSearchModule extends REXClientModule {
 
           return this.recordUntreated('invalid_variants')
         })
+        .catch((error) => this.recordFailure(error))
     }
 
     const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
@@ -240,6 +239,15 @@ class LocalSearchModule extends REXClientModule {
         })
       })
     })
+      .catch((error) => this.recordFailure(error))
+  }
+
+  recordFailure(error:unknown):Promise<void> {
+    console.error('[rex-local-search] Could not process the page.', error)
+
+    this.markDone()
+
+    return this.recordUntreated('error')
   }
 
   remainingWaitMs(pageParsedMs:number):number {

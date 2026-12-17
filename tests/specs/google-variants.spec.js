@@ -262,6 +262,26 @@ test.describe('REX Local Search variants', () => {
     expect(await variantRecords(serviceWorker)).toHaveLength(1)
   })
 
+  test('a failing page with assignment off records nothing', async ({ page, serviceWorker }) => {
+    await setVariantAssignment(serviceWorker, false, VARIANT_IDS)
+
+    await serviceWorker.evaluate(async () => {
+      const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+      configuration.local_search.sites.google.selectors = { navigation: '[[' }
+
+      await self.rexCorePlugin.updateConfiguration(configuration)
+    })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    await expect(page.locator('html.rex-local-search-done')).toHaveCount(1, { timeout: 15000 })
+
+    await page.waitForTimeout(3000)
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
   test("assignment off keeps today's behavior", async ({ page, serviceWorker }) => {
     await setVariantAssignment(serviceWorker, false, VARIANT_IDS)
 
