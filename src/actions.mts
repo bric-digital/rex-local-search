@@ -31,7 +31,7 @@ function taggingIsDone():boolean {
   return document.documentElement.classList.contains(TAGGING_DONE_CLASS)
 }
 
-function isValidSelector(selector:string):boolean {
+export function isValidSelector(selector:string):boolean {
   try {
     document.createDocumentFragment().querySelector(selector)
 

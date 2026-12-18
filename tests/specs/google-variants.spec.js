@@ -61,6 +61,18 @@ async function setVariantAssignment(serviceWorker, enabled, variantIds, recordOn
   }, [enabled, variantIds, recordOnly])
 }
 
+async function setSiteSelectors(serviceWorker, selectors) {
+  await waitForConfiguration(serviceWorker)
+
+  await serviceWorker.evaluate(async (newSelectors) => {
+    const configuration = await self.rexCorePlugin.fetchConfiguration()
+
+    configuration.local_search.sites.google.selectors = newSelectors
+
+    await self.rexCorePlugin.updateConfiguration(configuration)
+  }, selectors)
+}
+
 function visiblePage(page) {
   return page.evaluate(() => {
     return {
@@ -273,7 +285,7 @@ test.describe('REX Local Search variants', () => {
     await serviceWorker.evaluate(async () => {
       const configuration = await self.rexCorePlugin.fetchConfiguration()
 
-      configuration.local_search.sites.google.selectors = { navigation: '[[' }
+      configuration.local_search.page_elements = {}
 
       await self.rexCorePlugin.updateConfiguration(configuration)
     })
@@ -290,6 +302,48 @@ test.describe('REX Local Search variants', () => {
     await page.waitForTimeout(2000)
 
     expect(await variantRecords(serviceWorker)).toHaveLength(1)
+  })
+
+  test('a site selector that is not valid falls back to its default and the record names it', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+    await setSiteSelectors(serviceWorker, { pack: '[[', results: '[[', navigation: '[[' })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0].invalid_selectors).toEqual(['navigation', 'pack', 'results'])
+    expect(records[0]).not.toHaveProperty('untreated_reason')
+    expect(records[0].pack_found).toBe(true)
+    expect(records[0].applied).toBe('collapse')
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(1)
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden()
+  })
+
+  test('a site selector that is not valid falls back to its default when variant assignment is off', async ({ page, serviceWorker }) => {
+    await setSiteSelectors(serviceWorker, { pack: '[[', results: '[[', navigation: '[[' })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    await expect(page.locator('html.rex-local-search-done')).toHaveCount(1, { timeout: 15000 })
+    await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(1)
+    await expect(page.locator('[data-rpos="0"]')).toBeHidden()
+
+    expect(await variantRecords(serviceWorker)).toHaveLength(0)
+  })
+
+  test('a record names no invalid selectors when every selector is valid', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, VARIANT_IDS)
+    await setSiteSelectors(serviceWorker, { navigation: 'div[role="navigation"]', place_id_attribute: 'data-fid' })
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html')
+
+    const records = await waitForVariantRecords(serviceWorker, 1)
+
+    expect(records[0]).not.toHaveProperty('invalid_selectors')
+    expect(records[0]).not.toHaveProperty('untreated_reason')
   })
 
   test('an error after the page started changing records page_changed true', async ({ page, serviceWorker }) => {
