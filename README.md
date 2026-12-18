@@ -33,7 +33,7 @@ The other parameters, with their defaults when the kind supplies none:
 - `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
 - `parts`: CSS selectors for other pieces of the same element, looked up after the element and removed with it. Default none.
 
-On Google, the `business_panel` and `business_panel_narrow` kinds supply every parameter but `selector`, as the next section lists, and an action's own values replace them. The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
 
 `wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something, or once rex-page-manipulation has marked the page with `rex-page-manipulation-done`: its `add_class` pass over the parsed page has run, so an element it did not tag is not on the page. An element added after that stays as it is. Without that marker, on a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
 
@@ -76,6 +76,28 @@ The first rule tags the header of the full-width panel at the top of the main co
 - `breadcrumb`: `Maps`; `link`: the panel's Places link, or a link made from the panel's name and place ID when it has none; `image`: the first image in the panel.
 - `placement`: `in_place` for the full-width panel and `top_of_results` for the narrow one, so the narrow panel's result comes first in the main results column.
 - `parts`: the other pieces of the same panel. For the full-width panel these are its media block (map and photos) and its right-column blocks; for the narrow panel, its other right-column blocks. Fields, link and image are looked up in the tagged element first, then in each part. The parts are removed with the panel when the treated result is written. A right-column part never holds an ad, so a sponsored tile in the right column stays, even when it shares a container with the panel.
+
+## Hotels pack
+
+The main hotels pack, with the "Hotels" heading, dates, prices and booking, is tagged and treated the same way:
+
+```json
+{ "action": "add_class", "selector": "[role=\"main\"] > div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\")))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
+{ "action": "add_class", "selector": "[role=\"main\"]:not(:has(> div:has([role=\"heading\"]):has(a[data-lat][href^=\"/travel/search\"]):not(:has(#rso)):not(:has([role=\"heading\"]:containsInsensitive(\"Sponsored\"))))) #rso [data-rpos]:has([role=\"heading\"]):has(a[data-lat][data-index]):has(a[href^=\"/travel/search\"]:not([data-lat]))", "class_name": "rex-serp-hotel-pack" }
+```
+
+```json
+{ "action": "collapse_local_serp", "kind": "hotels", "selector": ".rex-serp-hotel-pack" }
+```
+
+The first selector finds the block above the results column that holds a heading and hotel rows. On some pages the main pack sits inside the results column instead; the second selector finds it there, by its hotel rows and its "See more" link to the hotels search, only when no main pack sits above the results column. Neither matches the "More hotels" block or the AI Overview, which are inside the results column, or the "Sponsored Hotels" carousel, found by its heading with rex-core's `:containsInsensitive`. The main pack is treated whether or not it holds an ad. The `hotels` kind supplies:
+
+- `title`: `Hotels in {{heading}}`, a generic default for a study to replace. `{{heading}}` is the pack's heading after its first word and the separator that follows, as printed: "Hotels | New York, NY" gives "New York, NY".
+- `snippet`: `{{placelist:3}}` over `items`, the hotel rows (`a[data-lat][data-index]`), with the first hotel's name in bold.
+- `breadcrumb`: `Hotels`; `link`: the pack's "See more" link; `image`: the first image in the pack, the first hotel's; `placement`: `in_place`.
 
 ## Query variants
 
@@ -127,7 +149,7 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 `variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
 
-The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules and the same `local_search.page_elements` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
+The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules and the same `local_search.page_elements` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
 ### Record
 
