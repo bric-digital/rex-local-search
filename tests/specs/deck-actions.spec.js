@@ -122,15 +122,12 @@ test.describe('REX Local Search collapse actions on tagged elements', () => {
     expect(Date.now() - startMs).toBeLessThan(3000)
   })
 
-  test('an element added after the tagging has run stays as it is', async ({ page, serviceWorker }) => {
+  test('an element added after the tagging has run is treated within the wait', async ({ page, serviceWorker }) => {
     await setActions(serviceWorker, [TEST_ACTION])
 
     await loadAndWait(page, serviceWorker, LATE_PANEL_PAGE)
 
-    await expect(page.locator(TARGET)).toHaveCount(1)
-    await page.waitForTimeout(1000)
-
-    await expectUntouched(page)
+    await expectTreated(page)
   })
 
   test('an element matched by two actions is treated once', async ({ page, serviceWorker }) => {
