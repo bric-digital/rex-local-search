@@ -148,3 +148,5 @@ test-results/
 tests/node_modules/
 tests/.playwright/
 tests/extension/js/
+# Results pages saved by hand to check against current Google markup
+tests/data/current/
