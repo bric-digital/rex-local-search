@@ -4,6 +4,38 @@ Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
 
+## Page elements
+
+Besides the local pack, the module treats elements that `page_elements` rules name. Each rule has a `base_url` and a list of `actions`; a rule applies on pages whose address contains `base_url`, compared case-insensitively.
+
+```json
+"local_search": {
+  "wait_ms": 1000,
+  "page_elements": [
+    {
+      "base_url": "https://www.google.com/search",
+      "actions": [
+        { "action": "collapse_local_serp", "kind": "business_panel", "selector": ".rex-serp-business-panel" }
+      ]
+    }
+  ]
+}
+```
+
+`collapse_local_serp` is the one action. It replaces each element its `selector` finds with one treated result, built from the page's first result so it looks like the results around it. `selectors`, keyed by site identifier such as `google`, takes the place of `selector` on that site. `kind` labels the element; the treated result carries it as `data-rex-local-search-kind`, and the record lists it in `kinds`.
+
+The other parameters, with their defaults:
+
+- `placement`: `in_place` puts the treated result where the element was; `top_of_results` puts it first in the results column. Default `in_place`.
+- `title`, `snippet` (a list of lines) and `breadcrumb`: template strings with tokens such as `{{query}}`, `{{placelist:N}}` and `{{<field>}}`. Default empty. A snippet line that renders empty is left out, with no blank line. When the title renders empty, the treated result keeps the title of the result it copies.
+- `fields`: CSS selectors keyed by token name; `{{<name>}}` is the text of the first match. `items`: the rows `{{placelist:N}}` lists. Default none.
+- `link`: a CSS selector for the link whose `href` the treated result uses. Default none.
+- `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
+
+The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+
+`wait_ms`, default 1000, is how long the actions watch the page for their elements, in milliseconds from when the configuration reaches the page. An action stops waiting once its selector finds something, or once rex-page-manipulation has marked the page with `rex-page-manipulation-done`: its `add_class` pass over the parsed page has run, so an element it did not tag is not on the page. An element added after that stays as it is. Without that marker, on a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.
@@ -48,11 +80,13 @@ Each variant has an `id`, a `weight` and its own `manipulations`, which replace 
 
 A variant is chosen from a hash of the participant identifier and the normalized query (lowercase, trimmed, whitespace collapsed), so the same participant gets the same variant for the same query on every visit, and different participants are assigned independently.
 
-`reorder.target_websites` lists domains. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.
+`reorder.target_websites` lists domains. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.
 
 ### Record only
 
 `variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
+
+The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules and the same `local_search.page_elements` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
 ### Record
 
@@ -61,7 +95,8 @@ The module acts only on web results pages: on Google, `/search` with a `q` param
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`. The payload holds:
 
 - `url`: the results page address.
-- `pack_found`: whether the page had a local pack.
+- `pack_found`: whether the page had a local pack or an element a `page_elements` action found, whether or not it was then treated. Record-only and treated pages are judged the same way.
+- `kinds`: the kind of each local pack and found element, in page order as the page was before any treatment, such as `["business_panel", "places"]`. A treated result placed `top_of_results` is still listed where its element was. Present only when `pack_found` is true.
 - `variant`: the id of the assigned variant. Absent when `pack_found` is false, or when no variant was assigned.
 - `applied`: present only when `pack_found` is true.
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.
@@ -73,6 +108,6 @@ Without a participant identifier no variant is assigned, a warning is logged, th
 
 ## Done marker
 
-When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, as soon as a page has no pack or is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
+When the module has finished with a page, it adds the class `rex-local-search-done` to the `html` element. That happens on every page the browser part runs on, whatever the outcome: after the collapse and any reorder, after detection on a record-only page, when a page has no pack and its `page_elements` actions have waited out `wait_ms`, as soon as a page is not a web results page, when the module is disabled or has no configuration, and after an error. On pages with a record, the class is added before the record is sent.
 
 A page can be kept hidden until then with rex-page-manipulation's `obscure_page`, using `"wait_for": "html.rex-local-search-done"`, and its `delay` as the longest wait.

@@ -1,4 +1,4 @@
-import { LocalSearchSite, REXLocalSearchSiteManipulationConfiguration, TextRun } from '../types.mjs'
+import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
 import { renderTemplate, runsText } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
 
@@ -46,6 +46,8 @@ const DEFAULT_PREVIEW = 'pack:map|results.0.preview'
 const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
+
+const FIRST_IMAGE = 'first'
 
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
@@ -260,8 +262,65 @@ export class GoogleLocalSite extends LocalSearchSite {
       breadcrumbPath: manipulation.breadcrumb ?? DEFAULT_BREADCRUMB,
       link: this.moreLink(element),
       image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
-      icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element)
+      icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
+      placement: 'in_place'
     }, element, 'in_place')
+  }
+
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {
+    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, action)
+    const title = renderTemplate(action.title ?? '', valueOf)
+    const snippet = (action.snippet ?? []).map((line) => renderTemplate(line, valueOf))
+
+    return {
+      kind: action.kind,
+      title: runsText(title),
+      snippet: snippet,
+      breadcrumbPath: action.breadcrumb ?? '',
+      link: this.actionLink(element, action.link),
+      image: this.actionImage(element, action.image),
+      icon: this.actionImage(element, action.icon),
+      placement: action.placement ?? 'in_place'
+    }
+  }
+
+  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, action:REXLocalSearchCollapseAction):TextRun[] {
+    if (name === 'placelist' && action.items !== undefined) {
+      const limit = parseInt(argument ?? '', 10)
+      const rows = [...element.querySelectorAll<HTMLElement>(action.items)]
+
+      return this.describeRows(rows, Number.isNaN(limit) ? undefined : limit)
+    }
+
+    const fieldSelector = action.fields?.[name]
+
+    if (fieldSelector !== undefined) {
+      const text = element.querySelector(fieldSelector)?.textContent?.trim() ?? ''
+
+      return [{ text: text, bold: false }]
+    }
+
+    return this.templateValue(name, argument, element)
+  }
+
+  actionLink(element:HTMLElement, linkSelector:string|undefined):string {
+    if (linkSelector === undefined) {
+      return ''
+    }
+
+    return element.querySelector(linkSelector)?.getAttribute('href') ?? ''
+  }
+
+  actionImage(element:HTMLElement, source:string|undefined):string|null {
+    if (source === undefined) {
+      return null
+    }
+
+    if (source === FIRST_IMAGE) {
+      return element.querySelector('img')?.src || null
+    }
+
+    return this.resolveImage(source, element)
   }
 
   packKind(pack:HTMLElement):string {
@@ -388,7 +447,11 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   describePlaces(localPack:HTMLElement, limit?:number):TextRun[] {
-    const places = this.placeRows(localPack)
+    return this.describeRows(this.placeRows(localPack), limit)
+  }
+
+  describeRows(rows:HTMLElement[], limit?:number):TextRun[] {
+    const places = rows
       .map((row) => this.parsePlace(row))
       .filter((place):place is LocalPlace => place !== null)
       .slice(0, limit)

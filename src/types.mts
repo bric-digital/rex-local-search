@@ -66,10 +66,38 @@ export interface REXLocalSearchSiteConfiguration {
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
 }
 
+export interface REXLocalSearchCollapseAction {
+  action: string,
+  kind: string,
+  selector?: string,
+  selectors?: {[engine:string]: string},
+  placement?: TreatedPlacement,
+  title?: string,
+  snippet?: string[],
+  breadcrumb?: string,
+  link?: string,
+  fields?: {[name:string]: string},
+  items?: string,
+  image?: string,
+  icon?: string,
+}
+
+export interface FoundElement {
+  element: HTMLElement,
+  action: REXLocalSearchCollapseAction,
+}
+
+export interface REXLocalSearchPageElementRule {
+  base_url: string,
+  actions: REXLocalSearchCollapseAction[],
+}
+
 export interface REXLocalSearchConfiguration {
   enabled: boolean,
   debug?: boolean,
-  sites: {[key: string]: REXLocalSearchSiteConfiguration}
+  sites: {[key: string]: REXLocalSearchSiteConfiguration},
+  page_elements?: REXLocalSearchPageElementRule[],
+  wait_ms?: number,
 }
 
 export class LocalSearchSite {
@@ -191,6 +219,14 @@ export class LocalSearchSite {
     return null
   }
 
+  treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return null
+  }
+
+  packKind(pack:HTMLElement):string { // eslint-disable-line @typescript-eslint/no-unused-vars
+    return 'local_pack'
+  }
+
   swapWithTargetResult(targetWebsites:string[]):boolean {
     const card = document.querySelector<HTMLElement>('.rex-local-search-collapsed')
 
@@ -228,6 +264,7 @@ export interface TreatedResult {
   link: string
   image: string|null
   icon: string|null
+  placement: TreatedPlacement
 }
 
 export type TreatedPlacement = 'in_place' | 'top_of_results'
