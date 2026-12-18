@@ -34,8 +34,18 @@ class LocalSearchModule extends REXServiceWorkerModule {
               ad_markers: 'CSS selector string. An element that matches, or holds a match, marks a treated result as containing an ad. Google default: [data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"].',
               panel_name: 'CSS selector string. Finds a business panel\'s name, used to build its Google Maps link when the panel has no Places link. Google default: [data-attrid="title"].',
               place_id: 'CSS selector string. Finds the element that carries a business panel\'s place ID, used to build its Google Maps link. Google default: [data-fid^="0x"].',
-              place_id_attribute: 'String. The attribute of the place_id element that holds the place ID. Google default: data-fid.'
+              place_id_attribute: 'String. The attribute of the place_id element that holds the place ID. Google default: data-fid.',
+              result_to_copy: 'CSS selector string. Finds the result every treated result is copied from; the first match is copied with its parent. When it finds nothing, no element is treated. Google default: .rex-local-search-result:has(h3):has([data-sncf="1"]).',
+              copy_title: 'CSS selector string. Finds the title inside the copied result. Google default: h3.',
+              copy_snippet: 'CSS selector string. Finds the snippet inside the copied result. Google default: [data-sncf="1"].',
+              copy_other_snippet_rows: 'CSS selector string. Finds other snippet rows inside the copied result; each is removed unless it holds the copy_snippet element. Google default: [data-sncf]:not([data-sncf="1"]).',
+              copy_breadcrumb: 'CSS selector string. Finds the address line inside the copied result. The site name is found from it unless copy_site_name is set. Google default: cite.',
+              copy_site_name: 'CSS selector string, default none. Finds the site name inside the copied result. When not set, the site name is the element before the block that holds the address line.',
+              copy_thumbnails: 'CSS selector string. Finds page images inside the copied result, which are hidden or greyed until the icon or image replaces them. Google default: img[data-csiid].',
+              copy_buttons: 'CSS selector string. Finds buttons and menus inside the copied result, which are hidden. Google default: svg.'
             },
+            removed_link_attributes: 'Array of attribute name strings. Taken off every link in the copied result. Google default: ping, data-ved, jsname, jsaction.',
+            icon_max_width: 'Number of pixels greater than 0. An image in the copied result narrower than this is its site icon; any other is its preview image. Google default: 48.',
             manipulations: {
               '<css class>': {
                 breadcrumb: 'String, default Places. With operation collapse, the path shown after https://www.google.com › in the treated result\'s URL line.'

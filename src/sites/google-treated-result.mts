@@ -1,7 +1,7 @@
-import { SnippetLine, TreatedPlacement, TreatedResult } from '../types.mjs'
+import { REXLocalSearchSiteConfiguration, SnippetLine, TreatedPlacement, TreatedResult } from '../types.mjs'
 import { runsText } from '../templates.mjs'
 
-const PREVIEW_MIN_WIDTH = 48
+const DEFAULT_ICON_MAX_WIDTH = 48
 
 const PREVIEW_SIZE = 92
 
@@ -9,9 +9,59 @@ const SITE_NAME = 'Google'
 
 const BREADCRUMB_URL = 'https://www.google.com'
 
-const RESULT_TO_COPY_SELECTOR = '.rex-local-search-result:has(h3):has([data-sncf="1"])'
+const DEFAULT_RESULT_TO_COPY_SELECTOR = '.rex-local-search-result:has(h3):has([data-sncf="1"])'
 
-const GOOGLE_LINK_ATTRIBUTES = ['ping', 'data-ved', 'jsname', 'jsaction']
+const DEFAULT_TITLE_SELECTOR = 'h3'
+
+const DEFAULT_SNIPPET_SELECTOR = '[data-sncf="1"]'
+
+const DEFAULT_OTHER_SNIPPET_ROWS_SELECTOR = '[data-sncf]:not([data-sncf="1"])'
+
+const DEFAULT_BREADCRUMB_SELECTOR = 'cite'
+
+const DEFAULT_THUMBNAILS_SELECTOR = 'img[data-csiid]'
+
+const DEFAULT_BUTTONS_SELECTOR = 'svg'
+
+const DEFAULT_REMOVED_LINK_ATTRIBUTES = ['ping', 'data-ved', 'jsname', 'jsaction']
+
+interface CopiedResultSettings {
+  resultToCopy: string
+  title: string
+  snippet: string
+  otherSnippetRows: string
+  breadcrumb: string
+  thumbnails: string
+  buttons: string
+  siteName: string|undefined
+  removedLinkAttributes: string[]
+  iconMaxWidth: number
+}
+
+function isListOfStrings(value:unknown):value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+}
+
+function isWidth(value:unknown):value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
+function copiedResultSettings(config:REXLocalSearchSiteConfiguration|undefined):CopiedResultSettings {
+  const selectors = config?.selectors
+
+  return {
+    resultToCopy: selectors?.result_to_copy ?? DEFAULT_RESULT_TO_COPY_SELECTOR,
+    title: selectors?.copy_title ?? DEFAULT_TITLE_SELECTOR,
+    snippet: selectors?.copy_snippet ?? DEFAULT_SNIPPET_SELECTOR,
+    otherSnippetRows: selectors?.copy_other_snippet_rows ?? DEFAULT_OTHER_SNIPPET_ROWS_SELECTOR,
+    breadcrumb: selectors?.copy_breadcrumb ?? DEFAULT_BREADCRUMB_SELECTOR,
+    thumbnails: selectors?.copy_thumbnails ?? DEFAULT_THUMBNAILS_SELECTOR,
+    buttons: selectors?.copy_buttons ?? DEFAULT_BUTTONS_SELECTOR,
+    siteName: selectors?.copy_site_name,
+    removedLinkAttributes: isListOfStrings(config?.removed_link_attributes) ? config.removed_link_attributes : DEFAULT_REMOVED_LINK_ATTRIBUTES,
+    iconMaxWidth: isWidth(config?.icon_max_width) ? config.icon_max_width : DEFAULT_ICON_MAX_WIDTH
+  }
+}
 
 function snippetNodes(snippet:SnippetLine[]):Node[] {
   const nodes:Node[] = []
@@ -48,8 +98,16 @@ function replaceBreadcrumb(cite:HTMLElement, breadcrumbPath:string) {
   cite.replaceChildren(BREADCRUMB_URL, path)
 }
 
-function replaceSiteName(copy:HTMLElement) {
-  for (const cite of copy.querySelectorAll('cite')) {
+function replaceSiteName(copy:HTMLElement, settings:CopiedResultSettings) {
+  if (settings.siteName !== undefined) {
+    for (const siteName of copy.querySelectorAll(settings.siteName)) {
+      siteName.textContent = SITE_NAME
+    }
+
+    return
+  }
+
+  for (const cite of copy.querySelectorAll(settings.breadcrumb)) {
     let citeBlock:Element|null = cite
 
     while (citeBlock !== null && citeBlock !== copy && citeBlock.previousElementSibling === null) {
@@ -82,13 +140,13 @@ function addPreview(copy:HTMLElement, source:string) {
   copy.append(preview)
 }
 
-function replaceImages(original:HTMLElement, copy:HTMLElement, icon:string|null, preview:string|null) {
+function replaceImages(original:HTMLElement, copy:HTMLElement, icon:string|null, preview:string|null, iconMaxWidth:number) {
   const copiedImages = copy.querySelectorAll('img')
   let previewShown = false
 
   original.querySelectorAll('img').forEach((originalImage, index) => {
     const copiedImage = copiedImages[index]
-    const isIcon = originalImage.getBoundingClientRect().width < PREVIEW_MIN_WIDTH
+    const isIcon = originalImage.getBoundingClientRect().width < iconMaxWidth
     const source = isIcon ? icon : preview
 
     copiedImage.removeAttribute('srcset')
@@ -189,15 +247,15 @@ function showsPreview(copy:HTMLElement):boolean {
   return [...copy.querySelectorAll('img')].some((image) => image.style.objectFit === 'cover' && image.style.display !== 'none')
 }
 
-function removeOtherSnippetRows(copy:HTMLElement) {
-  for (const row of copy.querySelectorAll('[data-sncf]:not([data-sncf="1"])')) {
-    if (row.querySelector('[data-sncf="1"]') === null) {
+function removeOtherSnippetRows(copy:HTMLElement, settings:CopiedResultSettings) {
+  for (const row of copy.querySelectorAll(settings.otherSnippetRows)) {
+    if (row.querySelector(settings.snippet) === null) {
       row.remove()
     }
   }
 }
 
-function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElement {
+function copyFirstResult(result:TreatedResult, firstParent:HTMLElement, settings:CopiedResultSettings):HTMLElement {
   const clonedElement:HTMLElement = firstParent.cloneNode(true) as HTMLElement
 
   clonedElement.classList.add('rex-local-search-collapsed')
@@ -207,7 +265,7 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
     clonedElement.setAttribute('data-rex-local-search-contains-ads', 'true')
   }
 
-  const h3s = result.title.trim() === '' ? [] : clonedElement.querySelectorAll('h3')
+  const h3s = result.title.trim() === '' ? [] : clonedElement.querySelectorAll<HTMLElement>(settings.title)
 
   for (const h3 of h3s) {
     console.log(`[rex-local-search:google] Found title`)
@@ -215,7 +273,7 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
     h3.innerText = result.title
   }
 
-  const descs = clonedElement.querySelectorAll('[data-sncf="1"]')
+  const descs = clonedElement.querySelectorAll(settings.snippet)
 
   for (const desc of descs) {
     desc.replaceChildren(...snippetNodes(result.snippet))
@@ -225,15 +283,15 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
 
   const noTrans = clonedElement.querySelectorAll('.notranslate')
 
-  for (const cite of clonedElement.querySelectorAll('cite')) {
+  for (const cite of clonedElement.querySelectorAll<HTMLElement>(settings.breadcrumb)) {
     console.log(`[rex-local-search:google] Found breadcrumb`)
 
     replaceBreadcrumb(cite, result.breadcrumbPath)
   }
 
-  if (noTrans.length > 0) {
-    const pageImgs = clonedElement.querySelectorAll('img[data-csiid]')
+  const pageImgs = clonedElement.querySelectorAll(settings.thumbnails)
 
+  if (noTrans.length > 0) {
     for (const pageImg of pageImgs) { // TODO: Replace with generic site icon
       console.log(`[rex-local-search:google] Found page icon`)
 
@@ -245,34 +303,34 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
     }
   }
 
-  const svgs = clonedElement.querySelectorAll('svg')
+  const svgs = clonedElement.querySelectorAll<HTMLElement>(settings.buttons)
 
   for (const svg of svgs) { // Hide any embedded SVG buttons...
     console.log(`[rex-local-search:google] Found button to hide`)
     svg.style.display = 'none'
   }
 
-  const pageImgs = clonedElement.querySelectorAll('img[data-csiid]')
+  if (noTrans.length === 0) {
+    for (const pageImg of pageImgs) {
+      (pageImg as HTMLElement).style.display = 'none'
 
-  for (const pageImg of pageImgs) {
-    (pageImg as HTMLElement).style.display = 'none'
-
-    console.log(`[rex-local-search:google] Found page thumbnail`)
+      console.log(`[rex-local-search:google] Found page thumbnail`)
+    }
   }
 
-  replaceImages(firstParent, clonedElement, result.icon, result.image)
-  removeOtherSnippetRows(clonedElement)
+  replaceImages(firstParent, clonedElement, result.icon, result.image, settings.iconMaxWidth)
+  removeOtherSnippetRows(clonedElement, settings)
 
   if (result.image !== null && showsPreview(clonedElement) === false) {
     addPreview(clonedElement, result.image)
   }
 
-  replaceSiteName(clonedElement)
+  replaceSiteName(clonedElement, settings)
 
   for (const aHref of clonedElement.querySelectorAll('a')) {
     aHref.setAttribute('href', result.link)
 
-    for (const attribute of GOOGLE_LINK_ATTRIBUTES) {
+    for (const attribute of settings.removedLinkAttributes) {
       aHref.removeAttribute(attribute)
     }
   }
@@ -280,12 +338,13 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   return clonedElement
 }
 
-export function hasResultToCopy():boolean {
-  return document.querySelector(RESULT_TO_COPY_SELECTOR) !== null
+export function hasResultToCopy(config:REXLocalSearchSiteConfiguration|undefined):boolean {
+  return document.querySelector(copiedResultSettings(config).resultToCopy) !== null
 }
 
-export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, placement:TreatedPlacement):HTMLElement|null {
-  const matches = document.querySelectorAll(RESULT_TO_COPY_SELECTOR)
+export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, placement:TreatedPlacement, config:REXLocalSearchSiteConfiguration|undefined):HTMLElement|null {
+  const settings = copiedResultSettings(config)
+  const matches = document.querySelectorAll(settings.resultToCopy)
 
   console.log(`[rex-local-search:google] ${matches.length}`)
 
@@ -297,7 +356,7 @@ export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, p
     if (firstParent !== null) {
       console.log(`[rex-local-search:google] have first parent`)
 
-      card = copyFirstResult(result, firstParent)
+      card = copyFirstResult(result, firstParent, settings)
 
       placeCard(card, firstParent, replaced, placement)
     }

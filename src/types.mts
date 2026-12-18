@@ -71,12 +71,22 @@ export interface REXLocalSearchSiteSelectorConfiguration {
   panel_name?: string,
   place_id?: string,
   place_id_attribute?: string,
+  result_to_copy?: string,
+  copy_title?: string,
+  copy_snippet?: string,
+  copy_other_snippet_rows?: string,
+  copy_breadcrumb?: string,
+  copy_thumbnails?: string,
+  copy_buttons?: string,
+  copy_site_name?: string,
 }
 
 export interface REXLocalSearchSiteConfiguration {
   id: string,
   initial_obscure?: boolean,
   selectors?: REXLocalSearchSiteSelectorConfiguration,
+  removed_link_attributes?: string[],
+  icon_max_width?: number,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
