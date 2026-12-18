@@ -384,3 +384,50 @@ test.describe('REX Local Search web results page check', () => {
     await expect(page.locator(CARD)).toHaveCount(0)
   })
 })
+
+const PACK_WIDGET = '.rex-local-search-widget'
+
+test.describe('REX Local Search pack container', () => {
+  test('A configured pack container selector names the block that is the local pack.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { pack_container: '[data-hveid="CAEQAB"]' }, (configuration) => {
+      configuration.local_search.sites.google.manipulations = {}
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [])
+    await waitForDone(page)
+
+    await expect(page.locator(PACK_WIDGET)).toHaveCount(1)
+    await expect(page.locator(PACK_WIDGET)).toHaveAttribute('data-hveid', 'CAEQAB')
+  })
+
+  test('A local pack in the configured container is collapsed with it.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { pack_container: '[data-hveid="CAEQAB"]' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [])
+    await waitForDone(page)
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+    await expect(page.locator('[data-hveid="CAEQAB"]')).toHaveCount(0)
+  })
+
+  test('A configured pack container selector that finds nothing leaves the pack as it is.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { pack_container: '.no-such-container' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [])
+    await waitForDone(page)
+
+    await expect(page.locator(PACK_WIDGET)).toHaveCount(0)
+    await expect(page.locator(CARD)).toHaveCount(0)
+    await expect(page.locator('img[alt="Map"]')).toBeVisible()
+  })
+
+  test('A configured pack container selector never names the whole page.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { pack_container: 'html, body' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [])
+    await waitForDone(page)
+
+    await expect(page.locator(PACK_WIDGET)).toHaveCount(0)
+    await expect(page.locator('img[alt="Map"]')).toBeVisible()
+  })
+})

@@ -71,6 +71,7 @@ export interface REXLocalSearchSiteSelectorConfiguration {
   panel_name?: string,
   place_id?: string,
   place_id_attribute?: string,
+  pack_container?: string,
   result_to_copy?: string,
   copy_title?: string,
   copy_snippet?: string,
