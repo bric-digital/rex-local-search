@@ -11,6 +11,8 @@ const BREADCRUMB_URL = 'https://www.google.com'
 
 const RESULT_TO_COPY_SELECTOR = '.rex-local-search-result:has(h3):has([data-sncf="1"])'
 
+const GOOGLE_LINK_ATTRIBUTES = ['ping', 'data-ved', 'jsname', 'jsaction']
+
 function snippetNodes(snippet:SnippetLine[]):Node[] {
   const nodes:Node[] = []
   const shownLines = snippet.filter((line) => runsText(line).trim() !== '')
@@ -269,6 +271,10 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
 
   for (const aHref of clonedElement.querySelectorAll('a')) {
     aHref.setAttribute('href', result.link)
+
+    for (const attribute of GOOGLE_LINK_ATTRIBUTES) {
+      aHref.removeAttribute(attribute)
+    }
   }
 
   return clonedElement
