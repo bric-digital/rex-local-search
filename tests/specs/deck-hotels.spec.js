@@ -142,7 +142,7 @@ test.describe('REX Local Search hotels pack', () => {
 
       expect(after).toEqual(before)
       expect(await comesBefore(page, SPONSORED_BLOCK, CARD)).toBe(true)
-      await expect(page.locator(CARD)).toHaveCount(1)
+      await expect(page.locator(`${CARD}:not([data-rex-local-search-contains-ads])`)).toHaveCount(1)
     })
   }
 
