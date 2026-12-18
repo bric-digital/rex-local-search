@@ -42,7 +42,19 @@ function invalidSelectorNames(selectors:REXLocalSearchSiteSelectorConfiguration|
     }
   }
 
-  return names
+  return names.sort()
+}
+
+function withoutSelectors(selectors:REXLocalSearchSiteSelectorConfiguration, names:string[]):REXLocalSearchSiteSelectorConfiguration {
+  const kept:{[name:string]: string} = {}
+
+  for (const [name, selector] of Object.entries(selectors)) {
+    if (names.includes(name) === false) {
+      kept[name] = selector
+    }
+  }
+
+  return kept
 }
 
 export function normalizeQuery(query:string):string {
@@ -102,6 +114,7 @@ class LocalSearchModule extends REXClientModule {
   pageParsed:Promise<number> = Promise.resolve(0)
   debug:boolean = false
   pageChanged:boolean = false
+  invalidSelectors:string[] = []
 
   sites:LocalSearchSite[] = []
 
@@ -164,6 +177,8 @@ class LocalSearchModule extends REXClientModule {
             Object.assign(config, siteConfig)
           }
 
+          this.useDefaultsForInvalidSelectors(config)
+
           site.setup(config)
 
           this.processSite(site, config)
@@ -197,24 +212,22 @@ class LocalSearchModule extends REXClientModule {
     // }).observe(document, {subtree: true, childList: true})
   }
 
+  useDefaultsForInvalidSelectors(config:REXLocalSearchSiteConfiguration) {
+    const invalidNames = invalidSelectorNames(config.selectors)
+
+    if (config.selectors === undefined || invalidNames.length === 0) {
+      return
+    }
+
+    console.error(`[rex-local-search] These selectors are not valid, so their defaults are used: ${invalidNames.join(', ')}.`)
+
+    config.selectors = withoutSelectors(config.selectors, invalidNames)
+
+    this.invalidSelectors.push(...invalidNames)
+  }
+
   processSite(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<void> {
     const assignment = config.variant_assignment
-
-    const invalidSelectors = site.onLocalSite() ? invalidSelectorNames(config.selectors) : []
-
-    if (invalidSelectors.length > 0) {
-      console.error(`[rex-local-search] These selectors are not valid: ${invalidSelectors.join(', ')}. Leaving the page unchanged.`)
-
-      const reveal = readRevealState()
-
-      this.markDone()
-
-      if (assignment === undefined || assignment.enabled !== true) {
-        return Promise.resolve()
-      }
-
-      return this.recordUntreated('invalid_selectors', reveal)
-    }
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
       return this.treatPageElements(site, config)
@@ -446,6 +459,10 @@ class LocalSearchModule extends REXClientModule {
 
   sendPageRecord(identifier:string, payload:{[key:string]: string|number|boolean|string[]|null}, consoleLine:string):Promise<void> {
     const nowMs = Date.now()
+
+    if (this.invalidSelectors.length > 0) {
+      payload.invalid_selectors = this.invalidSelectors
+    }
 
     return waitForPageViewId(PAGE_VIEW_WAIT_MS)
       .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
