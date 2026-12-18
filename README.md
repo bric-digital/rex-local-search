@@ -65,6 +65,18 @@ Two settings beside `selectors` are not selectors. `removed_link_attributes` lis
 
 `web_results` says which pages the module acts on. A page is a web results page when its host is one of `hosts`, compared case-insensitively, its path is `path`, it has a `q` parameter, it has none of the `excluded_parameters`, and its `filter_parameter` is absent or one of `filter_values`. Each of the five values has the Google default shown above and is replaced on its own; a value of the wrong type is ignored and the default is used. The name of the query parameter, `q`, is not configurable.
 
+### The pack's container
+
+The element `pack` finds is inside the block that the module treats as the local pack: the block that is tagged `rex-local-search-widget`, read for its rows and map, and replaced. By default that block is the second element with a `data-hveid` attribute, counting upward from the `pack` match and including it. `pack_container` has no default. When it is set, the block is the nearest element that matches it, counting upward from the `pack` match and including it. When nothing matches, or the match is the page's `html` or `body`, the pack is not tagged and stays as it is.
+
+```json
+"selectors": {
+  "pack_container": "div[data-local-block]"
+}
+```
+
+The value above is only an example of the form; choose one from the page's markup at the time.
+
 Every `selectors` value but `place_id_attribute` is checked before the page is touched. When one is not a valid CSS selector, the module logs its name as an error and uses the site's default for it, so the page is still treated. The record lists the names in `invalid_selectors`.
 
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is. Any `<style>` element inside what is removed stays at the same place in the page, because Google keeps rules there that other parts of the page use.

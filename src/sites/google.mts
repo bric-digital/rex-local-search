@@ -206,6 +206,7 @@ export class GoogleLocalSite extends LocalSearchSite {
       const locationLineSelector = config.selectors?.location_line ?? DEFAULT_LOCATION_LINE_SELECTOR
       const navigationSelector = config.selectors?.navigation ?? DEFAULT_NAVIGATION_SELECTOR
       const filterChipsSelector = config.selectors?.filter_chips ?? DEFAULT_FILTER_CHIPS_SELECTOR
+      const packContainerSelector = config.selectors?.pack_container
 
       // 0. Find rex-navigation
 
@@ -226,6 +227,12 @@ export class GoogleLocalSite extends LocalSearchSite {
         let hveidCount = 2
 
         let containerElement:HTMLElement|null = (element as HTMLElement)
+
+        if (packContainerSelector !== undefined) {
+          hveidCount = 0
+
+          containerElement = this.configuredPackContainer(containerElement, packContainerSelector)
+        }
 
         while (hveidCount > 0 && containerElement !== null && containerElement.tagName.toLowerCase() !== 'body') {
           if (containerElement.getAttribute('data-hveid') !== null) {
@@ -302,6 +309,16 @@ export class GoogleLocalSite extends LocalSearchSite {
 
       resolve()
     })
+  }
+
+  configuredPackContainer(pack:HTMLElement, selector:string):HTMLElement|null {
+    const container = pack.closest<HTMLElement>(selector)
+
+    if (container === document.documentElement || container === document.body) {
+      return null
+    }
+
+    return container
   }
 
   detectFilterChips(selector:string) {
