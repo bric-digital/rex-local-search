@@ -29,7 +29,14 @@ Each site finds the local pack, the results and the other parts of the page it r
       "copy_buttons": "svg"
     },
     "removed_link_attributes": ["ping", "data-ved", "jsname", "jsaction"],
-    "icon_max_width": 48
+    "icon_max_width": 48,
+    "web_results": {
+      "hosts": ["www.google.com", "google.com"],
+      "path": "/search",
+      "excluded_parameters": ["tbm"],
+      "filter_parameter": "udm",
+      "filter_values": ["14"]
+    }
   }
 }
 ```
@@ -53,6 +60,10 @@ Every treated result, for the local pack and for each `page_elements` kind, is a
 `result_to_copy` and the part selectors are separate values. A change to the title or snippet markup usually needs both `result_to_copy` and `copy_title` or `copy_snippet` changed.
 
 Two settings beside `selectors` are not selectors. `removed_link_attributes` lists the attributes taken off every link in the copy, so a click goes to the treated result's link and not to the result that was copied. `icon_max_width` is a width in pixels: an image in the copied result narrower than this is its site icon, and any other is its preview image. A value of the wrong type is ignored and the default is used.
+
+### Web results pages
+
+`web_results` says which pages the module acts on. A page is a web results page when its host is one of `hosts`, compared case-insensitively, its path is `path`, it has a `q` parameter, it has none of the `excluded_parameters`, and its `filter_parameter` is absent or one of `filter_values`. Each of the five values has the Google default shown above and is replaced on its own; a value of the wrong type is ignored and the default is used. The name of the query parameter, `q`, is not configurable.
 
 Every `selectors` value but `place_id_attribute` is checked before the page is touched. When one is not a valid CSS selector, the module logs its name as an error and uses the site's default for it, so the page is still treated. The record lists the names in `invalid_selectors`.
 
@@ -207,7 +218,7 @@ The comparison group's configuration also carries the same rex-page-manipulation
 
 ### Record
 
-The module acts only on web results pages: on Google, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). Other pages, such as places pages and the robot check page, are left unchanged apart from the done marker and produce no record.
+The module acts only on web results pages: on Google, by default, `/search` with a `q` parameter, no `tbm` parameter, and no `udm` parameter other than `14` (the Web filter). The site's `web_results` changes this (see "Web results pages"). Other pages, such as places pages and the robot check page, are left unchanged apart from the done marker and produce no record.
 
 Each results page produces one `local-search-variant` record, with the participant identifier as `source`, and one more each time the person returns to the page through the back and forward cache. A page the module could not treat produces the same record with `untreated_reason`. The payload holds:
 

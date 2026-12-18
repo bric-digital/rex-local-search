@@ -81,12 +81,21 @@ export interface REXLocalSearchSiteSelectorConfiguration {
   copy_site_name?: string,
 }
 
+export interface REXLocalSearchWebResultsConfiguration {
+  hosts?: string[],
+  path?: string,
+  excluded_parameters?: string[],
+  filter_parameter?: string,
+  filter_values?: string[],
+}
+
 export interface REXLocalSearchSiteConfiguration {
   id: string,
   initial_obscure?: boolean,
   selectors?: REXLocalSearchSiteSelectorConfiguration,
   removed_link_attributes?: string[],
   icon_max_width?: number,
+  web_results?: REXLocalSearchWebResultsConfiguration,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
@@ -125,6 +134,10 @@ export interface REXLocalSearchConfiguration {
   sites: {[key: string]: REXLocalSearchSiteConfiguration},
   page_elements?: REXLocalSearchPageElementRule[],
   wait_ms?: number,
+}
+
+export function isListOfStrings(value:unknown):value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
 export class LocalSearchSite {
