@@ -14,17 +14,36 @@ import {
   REXLocalSearchUntreatedReason,
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
+  REXLocalSearchSiteSelectorConfiguration,
   REXLocalSearchVariantConfiguration,
   LocalSearchSite,
   FoundElement
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
-import { DEFAULT_WAIT_MS, findElements, handleFound } from './actions.mjs'
+import { DEFAULT_WAIT_MS, findElements, handleFound, isValidSelector } from './actions.mjs'
 import { RevealState, readRevealState } from './reveal-state.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 import { onCacheRestore, waitForPageViewId } from './page-view.mjs'
 
 const PAGE_VIEW_WAIT_MS = 2000
+
+const ATTRIBUTE_NAME_KEY = 'place_id_attribute'
+
+function invalidSelectorNames(selectors:REXLocalSearchSiteSelectorConfiguration|undefined):string[] {
+  const names:string[] = []
+
+  for (const [name, selector] of Object.entries(selectors ?? {})) {
+    if (name === ATTRIBUTE_NAME_KEY) {
+      continue
+    }
+
+    if (typeof selector !== 'string' || isValidSelector(selector) === false) {
+      names.push(name)
+    }
+  }
+
+  return names
+}
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
@@ -180,6 +199,22 @@ class LocalSearchModule extends REXClientModule {
 
   processSite(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<void> {
     const assignment = config.variant_assignment
+
+    const invalidSelectors = site.onLocalSite() ? invalidSelectorNames(config.selectors) : []
+
+    if (invalidSelectors.length > 0) {
+      console.error(`[rex-local-search] These selectors are not valid: ${invalidSelectors.join(', ')}. Leaving the page unchanged.`)
+
+      const reveal = readRevealState()
+
+      this.markDone()
+
+      if (assignment === undefined || assignment.enabled !== true) {
+        return Promise.resolve()
+      }
+
+      return this.recordUntreated('invalid_selectors', reveal)
+    }
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
       return this.treatPageElements(site, config)
