@@ -11,6 +11,7 @@ import { REXClientModule, registerREXModule } from '@bric/rex-core/browser'
 
 import {
   REXLocalSearchApplied,
+  REXLocalSearchUntreatedReason,
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
   REXLocalSearchVariantConfiguration,
@@ -81,6 +82,7 @@ class LocalSearchModule extends REXClientModule {
   configurationArrivedMs:number = 0
   pageParsed:Promise<number> = Promise.resolve(0)
   debug:boolean = false
+  pageChanged:boolean = false
 
   sites:LocalSearchSite[] = []
 
@@ -187,11 +189,13 @@ class LocalSearchModule extends REXClientModule {
     }
 
     if (validVariants(assignment.variants) === false && assignment.record_only === true) {
-      console.error('[rex-local-search] variant_assignment.variants is not valid. Recording nothing.')
+      console.error('[rex-local-search] variant_assignment.variants is not valid. Leaving the page unchanged.')
+
+      const reveal = readRevealState()
 
       this.markDone()
 
-      return Promise.resolve()
+      return this.recordUntreated('invalid_variants', reveal)
     }
 
     if (validVariants(assignment.variants) === false) {
@@ -199,8 +203,13 @@ class LocalSearchModule extends REXClientModule {
 
       return this.treatPageElements(site, config)
         .then(() => {
+          const reveal = readRevealState()
+
           this.markDone()
+
+          return this.recordUntreated('invalid_variants', reveal)
         })
+        .catch((error) => this.recordFailure(error))
     }
 
     const variants = assignment.variants as REXLocalSearchVariantConfiguration[]
@@ -235,6 +244,17 @@ class LocalSearchModule extends REXClientModule {
         })
       })
     })
+      .catch((error) => this.recordFailure(error))
+  }
+
+  recordFailure(error:unknown):Promise<void> {
+    console.error('[rex-local-search] Could not process the page.', error)
+
+    const reveal = readRevealState()
+
+    this.markDone()
+
+    return this.recordUntreated('error', reveal)
   }
 
   remainingWaitMs(pageParsedMs:number):number {
@@ -252,6 +272,8 @@ class LocalSearchModule extends REXClientModule {
           return []
         }
 
+        this.pageChanged = true
+
         site.changeElements(config)
 
         return handleFound(site, found, true)
@@ -260,6 +282,8 @@ class LocalSearchModule extends REXClientModule {
   }
 
   changePage(site:LocalSearchSite, found:FoundElement[], config:REXLocalSearchSiteConfiguration, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):REXLocalSearchApplied {
+    this.pageChanged = true
+
     site.changeElements(config)
 
     handleFound(site, found, true)
@@ -344,8 +368,6 @@ class LocalSearchModule extends REXClientModule {
   }
 
   recordVariant(identifier:string, kinds:string[], variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied, reveal:RevealState):Promise<void> {
-    const nowMs = Date.now()
-
     const packFound = kinds.length > 0
 
     const payload:{[key:string]: string|number|boolean|string[]|null} = {
@@ -364,6 +386,25 @@ class LocalSearchModule extends REXClientModule {
     }
 
     const consoleLine = variantConsoleLine(variant, applied, packFound)
+
+    return this.sendPageRecord(identifier, payload, consoleLine)
+  }
+
+  recordUntreated(untreatedReason:REXLocalSearchUntreatedReason, reveal:RevealState):Promise<void> {
+    return this.fetchIdentifier().then((identifier) => {
+      const payload:{[key:string]: string|number|boolean|string[]|null} = {
+        url: window.location.href,
+        ...reveal,
+        untreated_reason: untreatedReason,
+        page_changed: this.pageChanged
+      }
+
+      return this.sendPageRecord(identifier, payload, `[rex-local-search] Untreated: ${untreatedReason}`)
+    })
+  }
+
+  sendPageRecord(identifier:string, payload:{[key:string]: string|number|boolean|string[]|null}, consoleLine:string):Promise<void> {
+    const nowMs = Date.now()
 
     return waitForPageViewId(PAGE_VIEW_WAIT_MS)
       .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
