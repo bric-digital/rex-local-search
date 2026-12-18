@@ -519,3 +519,94 @@ test.describe('REX Local Search variants', () => {
     await expect(page.locator('.rex-local-search-collapsed')).toHaveCount(0)
   })
 })
+
+const CONSOLE_QUERY = 'coffee near me'
+
+function watchVariantConsoleLines(page) {
+  const lines = []
+
+  page.on('console', (message) => {
+    const text = message.text()
+
+    if (text.startsWith('[rex-local-search]') && text.includes(CONSOLE_QUERY)) {
+      lines.push(text)
+    }
+  })
+
+  return lines
+}
+
+async function expectOneLinePerRecord(page, serviceWorker, lines, recordCount) {
+  await waitForVariantRecords(serviceWorker, recordCount)
+
+  await expect.poll(() => lines.length, { timeout: 5000 }).toBe(recordCount)
+
+  await page.waitForTimeout(2000)
+
+  expect(lines).toHaveLength(recordCount)
+}
+
+test.describe('REX Local Search variant console line', () => {
+  test('a reorder page prints its query, variant and applied value', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    const lines = watchVariantConsoleLines(page)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-target-website.html', CONSOLE_QUERY)
+
+    await expectOneLinePerRecord(page, serviceWorker, lines, 1)
+
+    expect(lines[0]).toContain(CONSOLE_QUERY)
+    expect(lines[0].split('collapse_and_reorder')).toHaveLength(3)
+    expect(lines[0]).toContain('true')
+  })
+
+  test('a fallback page prints the fallback applied value', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setReorderVariant(serviceWorker)
+
+    const lines = watchVariantConsoleLines(page)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', CONSOLE_QUERY)
+
+    await expectOneLinePerRecord(page, serviceWorker, lines, 1)
+
+    expect(lines[0]).toContain(CONSOLE_QUERY)
+    expect(lines[0]).toContain('collapse_and_reorder')
+    expect(lines[0]).toContain('collapse_fallback')
+  })
+
+  test('a control page prints its variant and applied none', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, ['control_variant'], true)
+
+    const lines = watchVariantConsoleLines(page)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-people-also-ask-first.html', CONSOLE_QUERY)
+
+    await expectOneLinePerRecord(page, serviceWorker, lines, 1)
+
+    expect(lines[0]).toContain(CONSOLE_QUERY)
+    expect(lines[0]).toContain('control_variant')
+    expect(lines[0]).toContain('none')
+  })
+
+  test('a page without a pack still prints its assigned variant', async ({ page, serviceWorker }) => {
+    await setIdentifier(serviceWorker, TEST_IDENTIFIER)
+    await setVariantAssignment(serviceWorker, true, ['only_variant'])
+
+    const lines = watchVariantConsoleLines(page)
+
+    await loadResultsPage(page, serviceWorker, 'google-results-no-local-pack.html', CONSOLE_QUERY)
+
+    await expectOneLinePerRecord(page, serviceWorker, lines, 1)
+
+    const records = await variantRecords(serviceWorker)
+
+    expect(records[0]).not.toHaveProperty('variant')
+    expect(lines[0]).toContain(CONSOLE_QUERY)
+    expect(lines[0]).toContain('only_variant')
+    expect(lines[0]).toContain('false')
+  })
+})

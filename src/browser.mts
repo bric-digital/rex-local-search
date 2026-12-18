@@ -228,6 +228,8 @@ class LocalSearchModule extends REXClientModule {
       payload.applied = applied
     }
 
+    console.info(variantConsoleLine(variant, applied, packFound))
+
     const persistMessage:REXPersistentEventMessage = {
       messageType: 'persistEvent',
       name: 'local-search-variant',
@@ -242,6 +244,24 @@ class LocalSearchModule extends REXClientModule {
         console.error('[rex-local-search] Could not send the variant record:', error)
       })
   }
+}
+
+function variantConsoleLine(variant:REXLocalSearchVariantConfiguration|undefined, applied:REXLocalSearchApplied, packFound:boolean):string {
+  const query = new URL(window.location.href).searchParams.get('q') ?? ''
+
+  let assignment = 'no variant assigned'
+
+  if (variant !== undefined && variant.reorder !== undefined) {
+    assignment = `reorder assigned (${variant.id})`
+  } else if (variant !== undefined) {
+    assignment = `reorder not assigned (${variant.id})`
+  }
+
+  if (packFound === false) {
+    return `[rex-local-search] "${query}": ${assignment}, pack found: false`
+  }
+
+  return `[rex-local-search] "${query}": ${assignment}, applied: ${applied}, pack found: true`
 }
 
 const plugin = new LocalSearchModule()
