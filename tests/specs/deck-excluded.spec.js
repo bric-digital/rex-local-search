@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone, localSearchRecords } from './deck-helpers.js'
+import { TAG_ELEMENTS, TREAT_ELEMENTS, loadDeckPage, setConfiguration, untouchedSnapshot, waitForDone, localSearchRecords } from './deck-helpers.js'
 
 const TARGET_WEBSITES = ['example-reviews.com', 'example-guide.com']
 
@@ -34,7 +34,7 @@ const EXCLUDED_ELEMENTS = [
   {
     title: 'the AI Overview after People also ask stays',
     name: 'joes-pizza-nyc-times-square',
-    elementKinds: [],
+    elementKinds: ['business_panel_narrow'],
     query: 'joes pizza nyc times square',
     selector: `#rso ${AI_OVERVIEW}`
   },
@@ -51,6 +51,20 @@ const EXCLUDED_ELEMENTS = [
     elementKinds: [],
     query: 'plumber near me',
     selector: 'div[role="region"][aria-label="Ads"]'
+  },
+  {
+    title: 'a full-width panel with no sign of a business stays',
+    name: 'variants/seaworld-san-diego-no-business-signs',
+    elementKinds: [],
+    query: 'seaworld san diego',
+    selector: '[role="main"] > div:has([data-attrid="title"])'
+  },
+  {
+    title: 'a right-column panel with no sign of a business stays',
+    name: 'variants/joes-pizza-nyc-times-square-no-business-signs',
+    elementKinds: [],
+    query: 'joes pizza nyc times square',
+    selector: '#rhs [data-rpos]:has([data-attrid="title"])'
   }
 ]
 
@@ -78,6 +92,9 @@ function activateSwapVariant(serviceWorker) {
     }
 
     google.variant_assignment = { enabled: true, variants: [variant] }
+
+    configuration.page_manipulation.page_elements = [TAG_ELEMENTS]
+    configuration.local_search.page_elements = [TREAT_ELEMENTS]
   })
 }
 

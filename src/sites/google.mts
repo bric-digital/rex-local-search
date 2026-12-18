@@ -1,6 +1,7 @@
 import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
-import { renderTemplate, runsText } from '../templates.mjs'
+import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
+import { PANEL_NAME, PLACE_ID, googleActionDefaults } from './google-action-defaults.mjs'
 
 const PACK_SELECTOR = 'div[aria-label*=" Location results for "]'
 
@@ -48,6 +49,8 @@ const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
 
 const FIRST_IMAGE = 'first'
+
+const COPIED_FIELD = 'rating'
 
 function hostMatches(host:string, targetWebsites:string[]):boolean {
   const lowerHost = host.toLowerCase()
@@ -263,39 +266,125 @@ export class GoogleLocalSite extends LocalSearchSite {
       link: this.moreLink(element),
       image: this.resolveImage(manipulation.preview ?? DEFAULT_PREVIEW, element) ?? this.resolveImage(DEFAULT_PREVIEW, element),
       icon: this.resolveImage(manipulation.icon ?? DEFAULT_ICON, element) ?? this.resolveImage(DEFAULT_ICON, element),
+      parts: [],
       placement: 'in_place'
     }, element, 'in_place')
   }
 
   treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {
-    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, action)
-    const title = renderTemplate(action.title ?? '', valueOf)
-    const snippet = (action.snippet ?? []).map((line) => renderTemplate(line, valueOf))
+    const parameters = this.actionParameters(action)
+    const parts = this.panelParts(element, parameters.parts ?? [])
+    const scopes = [element, ...parts]
+
+    const valueOf = (name:string, argument:string|undefined) => this.actionTemplateValue(name, argument, element, scopes, parameters)
+    const snippet = (parameters.snippet ?? []).map((line) => renderTemplate(line, valueOf))
 
     return {
-      kind: action.kind,
-      title: runsText(title),
+      kind: parameters.kind,
+      title: this.actionTitle(parameters, valueOf),
       snippet: snippet,
-      breadcrumbPath: action.breadcrumb ?? '',
-      link: this.actionLink(element, action.link),
-      image: this.actionImage(element, action.image),
-      icon: this.actionImage(element, action.icon),
-      placement: action.placement ?? 'in_place'
+      breadcrumbPath: parameters.breadcrumb ?? '',
+      link: this.actionLink(scopes, parameters.link) || this.placeLink(element),
+      image: this.actionImage(element, scopes, parameters.image),
+      icon: this.actionImage(element, scopes, parameters.icon),
+      parts: parts,
+      placement: parameters.placement ?? 'in_place'
     }
   }
 
-  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, action:REXLocalSearchCollapseAction):TextRun[] {
-    if (name === 'placelist' && action.items !== undefined) {
+  actionTitle(parameters:REXLocalSearchCollapseAction, valueOf:TemplateValueSource):string {
+    const title = runsText(renderTemplate(parameters.title ?? '', valueOf))
+
+    if (title.trim() !== '') {
+      return title
+    }
+
+    return runsText(renderTemplate(googleActionDefaults(parameters.kind).title ?? '', valueOf))
+  }
+
+  actionParameters(action:REXLocalSearchCollapseAction):REXLocalSearchCollapseAction {
+    const defaults = googleActionDefaults(action.kind)
+
+    return {
+      ...defaults,
+      ...action,
+      fields: {
+        ...defaults.fields,
+        ...action.fields
+      }
+    }
+  }
+
+  panelParts(element:HTMLElement, partSelectors:string[]):HTMLElement[] {
+    const parts:HTMLElement[] = []
+
+    for (const selector of partSelectors) {
+      for (const part of document.querySelectorAll<HTMLElement>(selector)) {
+        const overlaps = [element, ...parts].some((taken) => taken.contains(part) || part.contains(taken))
+
+        if (overlaps === false) {
+          parts.push(part)
+        }
+      }
+    }
+
+    return parts
+  }
+
+  firstMatch(scopes:HTMLElement[], selector:string):HTMLElement|null {
+    for (const scope of scopes) {
+      const match = scope.querySelector<HTMLElement>(selector)
+
+      if (match !== null) {
+        return match
+      }
+    }
+
+    return null
+  }
+
+  firstImage(scopes:HTMLElement[]):string|null {
+    for (const scope of scopes) {
+      const image = scope.querySelector('img')
+
+      if (image !== null) {
+        return image.src || null
+      }
+    }
+
+    return null
+  }
+
+  copiedElements(scopes:HTMLElement[], selector:string):TextRun[] {
+    for (const scope of scopes) {
+      const matches = [...scope.querySelectorAll(selector)]
+
+      if (matches.length > 0) {
+        return matches.map((match) => {
+          return { text: match.textContent ?? '', bold: false, node: match.cloneNode(true) }
+        })
+      }
+    }
+
+    return []
+  }
+
+  actionTemplateValue(name:string, argument:string|undefined, element:HTMLElement, scopes:HTMLElement[], parameters:REXLocalSearchCollapseAction):TextRun[] {
+    if (name === 'placelist' && parameters.items !== undefined) {
       const limit = parseInt(argument ?? '', 10)
-      const rows = [...element.querySelectorAll<HTMLElement>(action.items)]
+      const rows = [...element.querySelectorAll<HTMLElement>(parameters.items)]
 
       return this.describeRows(rows, Number.isNaN(limit) ? undefined : limit)
     }
 
-    const fieldSelector = action.fields?.[name]
+    const fieldSelector = parameters.fields?.[name]
+
+    if (fieldSelector !== undefined && name === COPIED_FIELD) {
+      return this.copiedElements(scopes, fieldSelector)
+    }
 
     if (fieldSelector !== undefined) {
-      const text = element.querySelector(fieldSelector)?.textContent?.trim() ?? ''
+      const text = this.firstMatch(scopes, fieldSelector)?.textContent?.trim() ?? ''
 
       return [{ text: text, bold: false }]
     }
@@ -303,21 +392,32 @@ export class GoogleLocalSite extends LocalSearchSite {
     return this.templateValue(name, argument, element)
   }
 
-  actionLink(element:HTMLElement, linkSelector:string|undefined):string {
+  actionLink(scopes:HTMLElement[], linkSelector:string|undefined):string {
     if (linkSelector === undefined) {
       return ''
     }
 
-    return element.querySelector(linkSelector)?.getAttribute('href') ?? ''
+    return this.firstMatch(scopes, linkSelector)?.getAttribute('href') ?? ''
   }
 
-  actionImage(element:HTMLElement, source:string|undefined):string|null {
+  placeLink(panel:HTMLElement):string {
+    const name = panel.querySelector(PANEL_NAME)?.textContent?.trim() ?? ''
+    const placeId = panel.querySelector(PLACE_ID)?.getAttribute('data-fid') ?? ''
+
+    if (name === '' || placeId === '') {
+      return ''
+    }
+
+    return `/maps/place/${encodeURIComponent(name)}/data=!4m2!3m1!1s${placeId}`
+  }
+
+  actionImage(element:HTMLElement, scopes:HTMLElement[], source:string|undefined):string|null {
     if (source === undefined) {
       return null
     }
 
     if (source === FIRST_IMAGE) {
-      return element.querySelector('img')?.src || null
+      return this.firstImage(scopes)
     }
 
     return this.resolveImage(source, element)
