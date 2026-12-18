@@ -307,3 +307,80 @@ test.describe('REX Local Search selectors for the copied result', () => {
     await expect(page.locator(`${CARD} img[alt="Site icon"]`)).not.toHaveCSS('object-fit', 'cover')
   })
 })
+
+async function loadPackPageAt(page, serviceWorker, url) {
+  await waitForConfiguration(serviceWorker)
+
+  const body = fs.readFileSync(path.join(staticDir, PACK_PAGE), 'utf8')
+
+  await page.route(`${new URL(url).origin}/**`, (route) => route.fulfill({ body, contentType: 'text/html; charset=utf-8' }))
+
+  await page.goto(url)
+  await waitForDone(page)
+}
+
+function setWebResults(serviceWorker, webResults) {
+  return setSite(serviceWorker, (google) => {
+    google.web_results = webResults
+  })
+}
+
+test.describe('REX Local Search web results page check', () => {
+  test('A configured path treats results pages at another address.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { path: '/find' })
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/find?q=pizza')
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+  })
+
+  test('Configured hosts treat results pages on another host, whatever its letter case.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { hosts: ['Search.Example.com'] })
+
+    await loadPackPageAt(page, serviceWorker, 'https://search.example.com/search?q=pizza')
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+  })
+
+  test('Configured excluded parameters decide which pages are left alone.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { excluded_parameters: ['view'] })
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&tbm=isch')
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&view=images')
+
+    await expect(page.locator(CARD)).toHaveCount(0)
+    await expect(page.locator('img[alt="Map"]')).toBeVisible()
+  })
+
+  test('Configured filter values treat pages with another web filter.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { filter_values: ['14', '99'] })
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&udm=99')
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+  })
+
+  test('A configured filter parameter is the one whose values are checked.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { filter_parameter: 'view' })
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&view=2')
+
+    await expect(page.locator(CARD)).toHaveCount(0)
+    await expect(page.locator('img[alt="Map"]')).toBeVisible()
+  })
+
+  test('Web results settings that are not usable fall back to their defaults.', async ({ page, serviceWorker }) => {
+    await setWebResults(serviceWorker, { hosts: 'www.google.com', path: 5, excluded_parameters: 'tbm', filter_parameter: 7, filter_values: '14' })
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&udm=14')
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+
+    await loadPackPageAt(page, serviceWorker, 'https://www.google.com/search?q=pizza&tbm=isch')
+
+    await expect(page.locator(CARD)).toHaveCount(0)
+  })
+})

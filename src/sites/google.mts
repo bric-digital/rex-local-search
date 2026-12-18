@@ -1,4 +1,4 @@
-import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult } from '../types.mjs'
+import { LocalSearchSite, REXLocalSearchCollapseAction, REXLocalSearchSiteConfiguration, REXLocalSearchSiteManipulationConfiguration, TextRun, TreatedResult, isListOfStrings } from '../types.mjs'
 import { renderTemplate, runsText, TemplateValueSource } from '../templates.mjs'
 import { writeTreatedResult } from './google-treated-result.mjs'
 import { AD_MARKERS, PANEL_NAME, PLACE_ID, googleActionDefaults } from './google-action-defaults.mjs'
@@ -17,9 +17,39 @@ const DEFAULT_PLACE_ID_ATTRIBUTE = 'data-fid'
 
 const DEFAULT_LOCATION_LINE_SELECTOR = '[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role="contentinfo"], [role="contentinfo"] *)'
 
-const WEB_RESULTS_HOSTS = ['www.google.com', 'google.com']
+const DEFAULT_WEB_RESULTS_HOSTS = ['www.google.com', 'google.com']
 
-const WEB_FILTER = '14'
+const DEFAULT_WEB_RESULTS_PATH = '/search'
+
+const DEFAULT_EXCLUDED_PARAMETERS = ['tbm']
+
+const DEFAULT_FILTER_PARAMETER = 'udm'
+
+const DEFAULT_FILTER_VALUES = ['14']
+
+const QUERY_PARAMETER = 'q'
+
+interface WebResultsCheck {
+  hosts: string[]
+  path: string
+  excludedParameters: string[]
+  filterParameter: string
+  filterValues: string[]
+}
+
+function webResultsCheck(config:REXLocalSearchSiteConfiguration|undefined):WebResultsCheck {
+  const webResults = config?.web_results
+
+  const hosts = isListOfStrings(webResults?.hosts) ? webResults.hosts : DEFAULT_WEB_RESULTS_HOSTS
+
+  return {
+    hosts: hosts.map((host) => host.toLowerCase()),
+    path: typeof webResults?.path === 'string' ? webResults.path : DEFAULT_WEB_RESULTS_PATH,
+    excludedParameters: isListOfStrings(webResults?.excluded_parameters) ? webResults.excluded_parameters : DEFAULT_EXCLUDED_PARAMETERS,
+    filterParameter: typeof webResults?.filter_parameter === 'string' ? webResults.filter_parameter : DEFAULT_FILTER_PARAMETER,
+    filterValues: isListOfStrings(webResults?.filter_values) ? webResults.filter_values : DEFAULT_FILTER_VALUES
+  }
+}
 
 const DEFAULT_TITLE = 'Local results for {{query}}'
 
@@ -142,19 +172,24 @@ export class GoogleLocalSite extends LocalSearchSite {
       return false
     }
 
+    const check = webResultsCheck(this.config)
     const url = new URL(window.top.location.href)
 
-    if (WEB_RESULTS_HOSTS.includes(url.hostname) === false || url.pathname !== '/search') {
+    if (check.hosts.includes(url.hostname.toLowerCase()) === false || url.pathname !== check.path) {
       return false
     }
 
-    if (url.searchParams.has('q') === false || url.searchParams.has('tbm') === true) {
+    if (url.searchParams.has(QUERY_PARAMETER) === false) {
       return false
     }
 
-    const filter = url.searchParams.get('udm')
+    if (check.excludedParameters.some((parameter) => url.searchParams.has(parameter))) {
+      return false
+    }
 
-    return filter === null || filter === WEB_FILTER
+    const filter = url.searchParams.get(check.filterParameter)
+
+    return filter === null || check.filterValues.includes(filter)
   }
 
   preparePage() {
