@@ -196,6 +196,7 @@ Each results page produces one `local-search-variant` record, with the participa
   - `collapse`: the card was collapsed and nothing was reordered. This is also the value when there is no participant identifier, or the assigned variant has no `reorder`.
   - `collapse_and_reorder`: the card was collapsed and swapped with a target website result.
   - `collapse_fallback`: the variant asks for a reorder, but no result matched a target website, so the card was only collapsed.
+  - `not_collapsed`: the module tried to collapse at least one element and wrote no treated result, for example because the page had no result to copy. The elements stay as they were, and nothing is reordered.
   - `none`: `record_only` is true, so the page was not changed.
 
 Without a participant identifier no variant is assigned, a warning is logged, the site `manipulations` apply, and the record has `source` set to an empty string.

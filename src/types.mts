@@ -41,7 +41,7 @@ export interface REXLocalSearchReorderConfiguration {
   target_websites: string[]
 }
 
-export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'none' | 'timed_out'
+export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'not_collapsed' | 'none' | 'timed_out'
 
 export type REXLocalSearchUntreatedReason = 'invalid_variants' | 'error'
 
@@ -156,15 +156,18 @@ export class LocalSearchSite {
     return Promise.resolve(false)
   }
 
-  changeElements(config:REXLocalSearchSiteConfiguration) {
+  changeElements(config:REXLocalSearchSiteConfiguration):boolean[] {
     if (this.onLocalSite() === false) {
-      return
+      return []
     }
 
     this.injectStyles(config)
-    this.applyManipulations(config)
+
+    const collapses = this.applyManipulations(config)
 
     console.log(`[rex-local-search] Manipulations applied.`)
+
+    return collapses
   }
 
   injectStyles(config:REXLocalSearchSiteConfiguration) {
@@ -202,7 +205,9 @@ export class LocalSearchSite {
     })
   }
 
-  applyManipulations(config:REXLocalSearchSiteConfiguration|undefined) {
+  applyManipulations(config:REXLocalSearchSiteConfiguration|undefined):boolean[] {
+    const collapses:boolean[] = []
+
     if (config !== undefined && config.manipulations !== undefined) {
       for (const cssClass of Object.keys(config.manipulations)) {
         console.log(`[rex-local-search] manipulating = ${cssClass}`)
@@ -225,15 +230,19 @@ export class LocalSearchSite {
           const matches = document.querySelectorAll(`.${cssClass}`)
 
           for (const match of matches) {
-            this.collapseElement(match as HTMLElement, manipulation)
+            collapses.push(this.collapseElement(match as HTMLElement, manipulation))
           }
         }
       }
     }
+
+    return collapses
   }
 
-  collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) { // eslint-disable-line @typescript-eslint/no-unused-vars
+  collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration):boolean { // eslint-disable-line @typescript-eslint/no-unused-vars
     element.style.display = 'none'
+
+    return true
   }
 
   findTargetResult(targetWebsites:string[]):HTMLElement|null { // eslint-disable-line @typescript-eslint/no-unused-vars

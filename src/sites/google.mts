@@ -281,14 +281,14 @@ export class GoogleLocalSite extends LocalSearchSite {
     }
   }
 
-  collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration) {
+  collapseElement(element:HTMLElement, manipulation:REXLocalSearchSiteManipulationConfiguration):boolean {
     console.log('[rex-local-search:google] collapseElement')
 
     const valueOf = (name:string, argument:string|undefined) => this.templateValue(name, argument, element)
     const title = renderTemplate(manipulation.title ?? DEFAULT_TITLE, valueOf)
     const snippet = renderTemplate(manipulation.descriptions ?? DEFAULT_DESCRIPTION, valueOf)
 
-    writeTreatedResult({
+    const card = writeTreatedResult({
       kind: this.packKind(element),
       title: runsText(title),
       snippet: [snippet],
@@ -300,6 +300,8 @@ export class GoogleLocalSite extends LocalSearchSite {
       placement: 'in_place',
       containsAds: this.holdsAd([element])
     }, element, 'in_place')
+
+    return card !== null
   }
 
   treatedResultFor(element:HTMLElement, action:REXLocalSearchCollapseAction):TreatedResult|null {

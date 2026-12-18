@@ -284,9 +284,15 @@ class LocalSearchModule extends REXClientModule {
   changePage(site:LocalSearchSite, found:FoundElement[], config:REXLocalSearchSiteConfiguration, packFound:boolean, variant:REXLocalSearchVariantConfiguration|undefined):REXLocalSearchApplied {
     this.pageChanged = true
 
-    site.changeElements(config)
+    const packCollapses = site.changeElements(config)
+    const collapsedElements = handleFound(site, found, true)
 
-    handleFound(site, found, true)
+    const collapsesTried = packCollapses.length + found.length
+    const collapsesWritten = packCollapses.filter((written) => written === true).length + collapsedElements.length
+
+    if (collapsesTried > 0 && collapsesWritten === 0) {
+      return 'not_collapsed'
+    }
 
     return this.reorder(site, packFound, variant)
   }
