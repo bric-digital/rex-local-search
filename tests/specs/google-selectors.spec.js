@@ -176,3 +176,134 @@ test.describe('REX Local Search selectors for markup outside the local pack', ()
     await expect(page.locator('div[role="tablist"]')).toBeHidden()
   })
 })
+
+const PACK_PAGE = 'google-results-full-width-local-pack.html'
+
+const SOURCE_RESULT = '<a href="https://example.com/pizza"><h3>Top 10 best pizza near you</h3></a>'
+
+const SOURCE_SNIPPET = '<div data-sncf="1">The best pizza nearby.</div>'
+
+const SOURCE_SITE_BLOCK = '<div><span>Example Site</span></div>\n                        <div><cite>https://example.com<span> › Pizza</span></cite></div>'
+
+function setSite(serviceWorker, mutate) {
+  return setStudySelectors(serviceWorker, {}, (configuration) => mutate(configuration.local_search.sites.google))
+}
+
+test.describe('REX Local Search selectors for the copied result', () => {
+  test('Configured result to copy and snippet selectors write a card the defaults cannot.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, {
+      result_to_copy: '.rex-local-search-result:has(h3):has([data-snippet="1"])',
+      copy_snippet: '[data-snippet="1"]'
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['data-sncf="1"', 'data-snippet="1"']])
+    await waitForDone(page)
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+    await expect(page.locator(`${CARD} [data-snippet="1"]`)).toContainText(/Example Pizzeria.*Another Pizzeria/)
+  })
+
+  test('A configured title selector replaces the copied result\'s title.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, {
+      result_to_copy: '.rex-local-search-result:has(h4):has([data-sncf="1"])',
+      copy_title: 'h4'
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [[SOURCE_RESULT, SOURCE_RESULT.replaceAll('h3>', 'h4>')]])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} h4`)).toHaveCount(1)
+    await expect(page.locator(`${CARD} h4`)).not.toContainText('Top 10 best pizza near you')
+  })
+
+  test('A configured other snippet rows selector removes the copied result\'s extra rows.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, {
+      result_to_copy: '.rex-local-search-result:has(h3):has([data-row="1"])',
+      copy_snippet: '[data-row="1"]',
+      copy_other_snippet_rows: '[data-row]:not([data-row="1"])'
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [[SOURCE_SNIPPET, '<div data-row="1">The best pizza nearby.</div><div data-row="2">Rated by readers.</div>']])
+    await waitForDone(page)
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+    await expect(page.locator(CARD)).not.toContainText('Rated by readers.')
+  })
+
+  test('A configured breadcrumb selector replaces the copied result\'s address line and site name.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { copy_breadcrumb: '[data-crumb]' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['<cite>https://example.com<span> › Pizza</span></cite>', '<em data-crumb>https://example.com<span> › Pizza</span></em>']])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} [data-crumb]`)).toHaveCount(1)
+    await expect(page.locator(`${CARD} [data-crumb]`)).not.toContainText('example.com')
+    await expect(page.locator(CARD)).not.toContainText('Example Site')
+  })
+
+  test('A configured site name selector replaces a site name the address line does not lead to.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { copy_site_name: '[data-site] span' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [[SOURCE_SITE_BLOCK, '<div><cite>https://example.com<span> › Pizza</span></cite></div>\n                        <div data-site><span>Example Site</span></div>']])
+    await waitForDone(page)
+
+    await expect(page.locator(CARD)).toHaveCount(1)
+    await expect(page.locator(CARD)).not.toContainText('Example Site')
+  })
+
+  test('A configured buttons selector hides the copied result\'s buttons.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { copy_buttons: '[data-more]' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['<svg width="10" height="10"></svg>', '<button data-more>More</button>']])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} [data-more]`)).toHaveCount(1)
+    await expect(page.locator(`${CARD} [data-more]`)).toBeHidden()
+  })
+
+  test('A configured thumbnails selector finds the copied result\'s page images.', async ({ page, serviceWorker }) => {
+    await setStudySelectors(serviceWorker, { copy_thumbnails: 'img[data-thumb]' })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['<img alt="Thumbnail"', '<img data-thumb alt="Thumbnail"']])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} img[data-thumb]`)).toHaveCSS('background-color', 'rgb(128, 128, 128)')
+  })
+
+  test('Configured link attributes are removed from the copied result\'s links.', async ({ page, serviceWorker }) => {
+    await setSite(serviceWorker, (google) => {
+      google.removed_link_attributes = ['data-click-token']
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['<a href="https://example.com/pizza">', '<a data-click-token="abc" href="https://example.com/pizza">']])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} a`)).not.toHaveCount(0)
+    await expect(page.locator(`${CARD} a[data-click-token]`)).toHaveCount(0)
+  })
+
+  test('A configured icon width decides which copied image is the site icon.', async ({ page, serviceWorker }) => {
+    await setSite(serviceWorker, (google) => {
+      google.icon_max_width = 20
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} img[alt="Site icon"]`)).toHaveCSS('object-fit', 'cover')
+  })
+
+  test('Settings for the copied result that are not usable fall back to their defaults.', async ({ page, serviceWorker }) => {
+    await setSite(serviceWorker, (google) => {
+      google.removed_link_attributes = 'ping'
+      google.icon_max_width = 'wide'
+    })
+
+    await loadChangedResultsPage(page, serviceWorker, PACK_PAGE, [['<a href="https://example.com/pizza">', '<a ping="/url?x" href="https://example.com/pizza">']])
+    await waitForDone(page)
+
+    await expect(page.locator(`${CARD} a`)).not.toHaveCount(0)
+    await expect(page.locator(`${CARD} a[ping]`)).toHaveCount(0)
+    await expect(page.locator(`${CARD} img[alt="Site icon"]`)).not.toHaveCSS('object-fit', 'cover')
+  })
+})

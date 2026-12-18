@@ -299,7 +299,7 @@ export class GoogleLocalSite extends LocalSearchSite {
       parts: [],
       placement: 'in_place',
       containsAds: this.holdsAd([element])
-    }, element, 'in_place')
+    }, element, 'in_place', this.config)
 
     return card !== null
   }
