@@ -58,9 +58,23 @@ export interface REXLocalSearchSiteStyleConfiguration {
   [cssClass:string]: string;
 }
 
+export interface REXLocalSearchSiteSelectorConfiguration {
+  pack?: string,
+  pack_rows?: string,
+  results?: string,
+  location_line?: string,
+  navigation?: string,
+  filter_chips?: string,
+  ad_markers?: string,
+  panel_name?: string,
+  place_id?: string,
+  place_id_attribute?: string,
+}
+
 export interface REXLocalSearchSiteConfiguration {
   id: string,
   initial_obscure?: boolean,
+  selectors?: REXLocalSearchSiteSelectorConfiguration,
   styles?: REXLocalSearchSiteStyleConfiguration,
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   variant_assignment?: REXLocalSearchVariantAssignmentConfiguration,
@@ -134,7 +148,7 @@ export class LocalSearchSite {
     }
 
     if (config !== undefined) {
-      return this.detectPack()
+      return this.detectPack(config)
     }
 
     return Promise.resolve(false)
@@ -168,8 +182,8 @@ export class LocalSearchSite {
     }
   }
 
-  detectPack():Promise<boolean> {
-    return this.detectLocalWidgets().then(() => {
+  detectPack(config:REXLocalSearchSiteConfiguration):Promise<boolean> {
+    return this.detectLocalWidgets(config).then(() => {
       console.log(`[rex-local-search] Widgets detected.`)
 
       return document.querySelector('.rex-local-search-widget') !== null
@@ -180,7 +194,7 @@ export class LocalSearchSite {
     throw new Error('Implement preparePage in subclasses.')
   }
 
-  detectLocalWidgets():Promise<void> {
+  detectLocalWidgets(config:REXLocalSearchSiteConfiguration):Promise<void> { // eslint-disable-line @typescript-eslint/no-unused-vars
     return new Promise((resolve) => {
       resolve()
     })

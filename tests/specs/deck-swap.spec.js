@@ -23,6 +23,8 @@ const HIDE_PACK = { 'rex-local-search-widget': { operation: 'hide' } }
 
 const COLLAPSE_RESULTS = { 'rex-local-search-result': { operation: 'collapse' } }
 
+const NO_RESULTS_SELECTOR = '.rex-test-no-results'
+
 const SWAP_PAGES = [
   { kind: 'places', name: 'target/coffee-near-me', query: 'coffee near me' },
   { kind: 'business_panel', name: 'target/seaworld-san-diego', query: 'seaworld san diego' },
@@ -40,11 +42,15 @@ function setIdentifier(serviceWorker, identifier) {
   }, identifier)
 }
 
-function setTreatment(serviceWorker, { enabled = true, swap = false, recordOnly = false, manipulations } = {}) {
+function setTreatment(serviceWorker, { enabled = true, swap = false, recordOnly = false, manipulations, resultsSelector } = {}) {
   return setConfiguration(serviceWorker, (configuration) => {
     const google = configuration.local_search.sites.google
 
     const variant = { id: swap ? 'collapse_and_reorder' : 'collapse', weight: 1, manipulations: manipulations ?? google.manipulations }
+
+    if (resultsSelector !== undefined) {
+      google.selectors = { results: resultsSelector }
+    }
 
     if (swap) {
       variant.reorder = { target_websites: TARGET_WEBSITES }
@@ -207,4 +213,16 @@ test.describe('REX Local Search swap across kinds', () => {
       expect(treated.kinds).toEqual(recorded.kinds)
     })
   }
+
+  test('an element that cannot be treated is still listed in both modes', async ({ page, serviceWorker }) => {
+    const treated = await treatPage(page, serviceWorker, PANEL_ONLY_PAGE, { resultsSelector: NO_RESULTS_SELECTOR }, 1)
+
+    await expect(page.locator(CARD)).toHaveCount(0)
+
+    const recorded = await treatPage(page, serviceWorker, PANEL_ONLY_PAGE, { resultsSelector: NO_RESULTS_SELECTOR, recordOnly: true }, 2)
+
+    expect(treated.pack_found).toBe(true)
+    expect(treated.kinds).toEqual(['business_panel'])
+    expect(recorded.kinds).toEqual(['business_panel'])
+  })
 })
