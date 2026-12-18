@@ -7,7 +7,7 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 
-import { type REXUIDefinition } from '@bric/rex-core/common'
+import { type REXUIDefinition } from '@bric/rex-core/types'
 import { rexCorePlugin, REXExtensionModule, registerREXModule } from '@bric/rex-core/extension'
 
 rexCorePlugin.loadInitialConfigation('config.json')
