@@ -106,6 +106,20 @@ function publishOnLoadAndRestore([loadId, restoreId]) {
   })
 }
 
+function markShownOnLoad() {
+  document.addEventListener('DOMContentLoaded', () => {
+    const html = document.documentElement
+
+    html.classList.add('rex-page-revealed')
+    html.setAttribute('data-rex-revealed-ms', '1')
+    html.setAttribute('data-rex-revealed-by', 'deadline')
+  })
+}
+
+function revealRecords(serviceWorker) {
+  return serviceWorker.evaluate(() => self.loggedEvents.filter((event) => event.name === 'local-search-reveal'))
+}
+
 test.describe('REX Local Search page view id', () => {
   test('the variant record carries the page view id published before local search finished', async ({ page, serviceWorker }) => {
     await prepareVariants(serviceWorker)
@@ -160,6 +174,27 @@ test.describe('REX Local Search page view id', () => {
     expect(records[1].applied).toBe(records[0].applied)
     expect(records[1].kinds).toEqual(records[0].kinds)
     expect(records[1].url).toBe(records[0].url)
+  })
+
+  cacheTest('a return through the back and forward cache writes no second reveal record', async ({ page, serviceWorker }) => {
+    await prepareVariants(serviceWorker)
+    await page.addInitScript(publishOnLoadAndRestore, ['view-on-load', 'view-restored'])
+    await page.addInitScript(markShownOnLoad)
+    await loadResultsPage(page)
+    await waitForVariantRecords(serviceWorker, 1)
+
+    await page.goto('https://www.example.com/elsewhere')
+    await page.evaluate(() => {
+      setTimeout(() => history.back(), 0)
+    })
+    await expect.poll(() => page.evaluate(() => window.restoredFromCache === true).catch(() => false)).toBe(true)
+
+    await waitForVariantRecords(serviceWorker, 2)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    const records = await revealRecords(serviceWorker)
+
+    expect(records.map((record) => [record.page_view_id, record.revealed_by])).toEqual([['view-on-load', 'deadline']])
   })
 
   cacheTest('an untreated page records its reason again after a back and forward cache return', async ({ page, serviceWorker }) => {
