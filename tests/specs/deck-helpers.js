@@ -61,6 +61,8 @@ export async function setConfiguration(serviceWorker, mutate) {
 export async function loadDeckPage(page, serviceWorker, name, query) {
   await waitForConfiguration(serviceWorker)
 
+  await page.route(/^https?:\/\//, (route) => route.abort())
+
   await page.route('https://www.google.com/search?**', (route) => route.fulfill({ path: path.join(dataDir, `${name}.html`) }))
 
   await page.goto(`https://www.google.com/search?q=${encodeURIComponent(query)}`)
