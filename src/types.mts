@@ -43,6 +43,8 @@ export interface REXLocalSearchReorderConfiguration {
 
 export type REXLocalSearchApplied = 'collapse' | 'collapse_and_reorder' | 'collapse_fallback' | 'none' | 'timed_out'
 
+export type REXLocalSearchUntreatedReason = 'invalid_variants' | 'error'
+
 export interface REXLocalSearchVariantConfiguration extends REXWeightedVariant {
   manipulations?:{[cssClass:string]: REXLocalSearchSiteManipulationConfiguration},
   reorder?: REXLocalSearchReorderConfiguration,
