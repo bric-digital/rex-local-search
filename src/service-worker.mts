@@ -35,6 +35,7 @@ class LocalSearchModule extends REXServiceWorkerModule {
               panel_name: 'CSS selector string. Finds a business panel\'s name, used to build its Google Maps link when the panel has no Places link. Google default: [data-attrid="title"].',
               place_id: 'CSS selector string. Finds the element that carries a business panel\'s place ID, used to build its Google Maps link. Google default: [data-fid^="0x"].',
               place_id_attribute: 'String. The attribute of the place_id element that holds the place ID. Google default: data-fid.',
+              pack_container: 'CSS selector string, default none. Finds the block that is the local pack: the nearest match counting upward from the pack match and including it. When not set, the block is the second element with a data-hveid attribute, counted the same way. When set and nothing matches, the pack stays as it is.',
               result_to_copy: 'CSS selector string. Finds the result every treated result is copied from; the first match is copied with its parent. When it finds nothing, no element is treated. Google default: .rex-local-search-result:has(h3):has([data-sncf="1"]).',
               copy_title: 'CSS selector string. Finds the title inside the copied result. Google default: h3.',
               copy_snippet: 'CSS selector string. Finds the snippet inside the copied result. Google default: [data-sncf="1"].',
