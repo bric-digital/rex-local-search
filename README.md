@@ -2,6 +2,8 @@
 
 Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
 
+Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
+
 ## Query variants
 
 Variant assignment is off by default. When `variant_assignment.enabled` is not `true` for a site, the site's `manipulations` apply to every results page and nothing is recorded.
