@@ -21,11 +21,15 @@ import {
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
 import { DEFAULT_WAIT_MS, findElements, handleFound, isValidSelector } from './actions.mjs'
-import { RevealState, readRevealState } from './reveal-state.mjs'
+import { RevealState, readRevealState, revealDateMs, whenRevealed } from './reveal-state.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 import { onCacheRestore, waitForPageViewId } from './page-view.mjs'
 
 const PAGE_VIEW_WAIT_MS = 2000
+
+const VARIANT_RECORD = 'local-search-variant'
+
+const REVEAL_RECORD = 'local-search-reveal'
 
 const ATTRIBUTE_NAME_KEY = 'place_id_attribute'
 
@@ -60,6 +64,8 @@ function withoutSelectors(selectors:REXLocalSearchSiteSelectorConfiguration, nam
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
 }
+
+type RecordPayload = {[key:string]: string|number|boolean|string[]|null}
 
 interface KindedElement {
   element: HTMLElement
@@ -180,6 +186,8 @@ class LocalSearchModule extends REXClientModule {
           this.useDefaultsForInvalidSelectors(config)
 
           site.setup(config)
+
+          this.recordRevealOn(site)
 
           this.processSite(site, config)
             .catch((error) => {
@@ -476,21 +484,55 @@ class LocalSearchModule extends REXClientModule {
       })
   }
 
-  sendVariant(identifier:string, whenMs:number, payload:{[key:string]: string|boolean|string[]|null}, consoleLine:string):Promise<void> {
+  sendVariant(identifier:string, whenMs:number, payload:RecordPayload, consoleLine:string):Promise<void> {
     console.info(consoleLine)
 
-    const persistMessage:REXPersistentEventMessage = {
+    return this.sendRecord({
       messageType: 'persistEvent',
-      name: 'local-search-variant',
+      name: VARIANT_RECORD,
       source: identifier,
       when: new DateString(new Date(whenMs)),
       payload: payload
+    })
+  }
+
+  recordRevealOn(site:LocalSearchSite) {
+    if (site.onLocalSite() === false) {
+      return
     }
 
-    return chrome.runtime.sendMessage(persistMessage)
+    this.recordReveal()
+      .catch((error) => {
+        console.error('[rex-local-search] Could not record the reveal:', error)
+      })
+  }
+
+  recordReveal():Promise<void> {
+    return whenRevealed().then((reveal) => {
+      const revealedAtMs = revealDateMs(reveal)
+
+      return this.fetchIdentifier()
+        .then((identifier) => waitForPageViewId(PAGE_VIEW_WAIT_MS)
+          .then((pageViewId) => this.sendRecord({
+            messageType: 'persistEvent',
+            name: REVEAL_RECORD,
+            source: identifier,
+            when: new DateString(new Date(revealedAtMs)),
+            payload: {
+              url: window.location.href,
+              page_view_id: pageViewId,
+              revealed_ms: reveal.revealed_ms,
+              revealed_by: reveal.revealed_by
+            }
+          })))
+    })
+  }
+
+  sendRecord(message:REXPersistentEventMessage):Promise<void> {
+    return chrome.runtime.sendMessage(message)
       .then(() => {})
       .catch((error) => {
-        console.error('[rex-local-search] Could not send the variant record:', error)
+        console.error(`[rex-local-search] Could not send the ${message.name} record:`, error)
       })
   }
 }

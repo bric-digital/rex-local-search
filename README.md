@@ -252,6 +252,19 @@ Each results page produces one `local-search-variant` record, with the participa
 
 Without a participant identifier no variant is assigned, a warning is logged, the site `manipulations` apply, and the record has `source` set to an empty string.
 
+### Reveal record
+
+Each results page load also produces one `local-search-reveal` record when the page is shown to the person, whatever showed it. It is sent on every page where `local_search.enabled` is true and the site's web results check passes, with or without `variant_assignment`. The module does not show the page itself: it waits for the marks the reveal leaves on the `<html>` element (class `rex-page-revealed`, attributes `data-rex-revealed-ms` and `data-rex-revealed-by`), which rex-page-manipulation writes. The record has the participant identifier as `source`, and its payload holds:
+
+- `url`: the results page address.
+- `page_view_id`: as on the variant record (see "Page view" below).
+- `revealed_ms`: milliseconds from the start of the page's response to the reveal.
+- `revealed_by`: what showed the page, as the reveal marked it, such as `match`, `deadline`, `fallback`, `no_rule` or `error`.
+
+The record's date is the time of the reveal on the computer's clock, also when the page was shown before the module's configuration arrived. A page restored from the back and forward cache produces no second reveal record, because a restored page is shown at once. A page that is never marked as shown produces none.
+
+On a variant record, `revealed_ms` and `revealed_by` are filled only when the page was shown before `ready_ms`. The reveal record gives the time for every page.
+
 ### Page view
 
 `page_view_id` lets a variant record be joined to rex-page-events-search's records from the same results page, without either module importing the other. rex-page-events-search puts the current page view's id on the `<html>` element as `data-rex-search-page-view-id` and dispatches a `rex-search-page-view` event on `document` when a page view starts. When the record is ready, the module reads the attribute; if it is not there yet, it waits for the event, for up to 2 seconds from when the page is shown. A page prerendered by the browser is shown when the person opens it, so a prerendered page that is never opened produces no record. A search that changes the query without reloading the page starts a new page view in rex-page-events-search but no new variant record, because the variant belongs to the query the page loaded with.
