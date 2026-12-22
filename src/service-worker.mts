@@ -37,12 +37,31 @@ class LocalSearchModule extends REXServiceWorkerModule {
                 weight: 'Number greater than 0. Relative share of participant and query pairs that get this variant.',
                 manipulations: 'Object keyed by CSS class, in the same form as the site manipulations. Applied in place of the site manipulations.',
                 reorder: {
-                  target_websites: 'Array of domain strings, default none. The collapsed card swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively.'
+                  target_websites: 'Array of domain strings, default none. The first treated result in page order, of any kind, swaps places with the first result whose host equals a listed domain or is a subdomain of it, compared case-insensitively. Any other treated result stays where it is.'
                 }
               }]
             }
           }
-        }
+        },
+        page_elements: [{
+          base_url: 'String. The actions apply on pages whose URL contains this text, compared case-insensitively.',
+          actions: [{
+            action: 'String. collapse_local_serp replaces each element the selector finds with one treated result. Any other action is skipped with a warning.',
+            kind: 'String. A label for the element, carried into the treated result as data-rex-local-search-kind and listed in the kinds field of the local-search-variant record.',
+            selector: 'CSS selector string. Finds the elements to treat, usually a class added by a page_manipulation add_class rule. Used when selectors has no entry for the site.',
+            selectors: 'Object of CSS selector strings keyed by site identifier, such as google. Takes the place of selector on that site.',
+            placement: 'String, default in_place. in_place puts the treated result where the element was; top_of_results puts it first in the results column.',
+            title: 'Template string, default empty. The treated result\'s title, with tokens such as {{query}} and {{<field>}}. When the title renders empty, the copied result keeps its own title.',
+            snippet: 'Array of template strings, default none. Each becomes one line of the treated result\'s snippet; a line that renders empty is left out.',
+            breadcrumb: 'String, default empty. The path shown after https://www.google.com › in the treated result\'s URL line.',
+            link: 'CSS selector string, default none. The first match inside the treated element whose href is the treated result\'s destination.',
+            fields: 'Object of CSS selector strings keyed by token name. {{<name>}} in a template is the text of the first element the selector finds inside the treated element, or nothing when none matches.',
+            items: 'CSS selector string, default none. Finds the rows inside the treated element that {{placelist:N}} lists.',
+            image: 'String, default none. The treated result\'s image: first for the first image inside the element, an image URL, or extension:<name> for an image the module ships.',
+            icon: 'String, default none. The treated result\'s site icon: an image URL, or extension:<name> for an image the module ships, such as extension:map-pin.'
+          }]
+        }],
+        wait_ms: 'Number, default 1000. How long, in milliseconds from when the configuration reaches the page, the actions watch the page for their elements. The page is marked done, and its record sent, when every action has found its elements, rex-page-manipulation has marked the page with rex-page-manipulation-done, or the wait has ended.'
       }
     }
   }

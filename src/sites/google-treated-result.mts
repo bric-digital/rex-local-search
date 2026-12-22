@@ -262,6 +262,10 @@ function copyFirstResult(result:TreatedResult, firstParent:HTMLElement):HTMLElem
   return clonedElement
 }
 
+export function hasResultToCopy():boolean {
+  return document.querySelector(RESULT_TO_COPY_SELECTOR) !== null
+}
+
 export function writeTreatedResult(result:TreatedResult, replaced:HTMLElement, placement:TreatedPlacement):HTMLElement|null {
   const matches = document.querySelectorAll(RESULT_TO_COPY_SELECTOR)
 
