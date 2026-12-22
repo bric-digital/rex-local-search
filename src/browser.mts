@@ -20,6 +20,9 @@ import {
 import { GoogleLocalSite } from './sites/google.mjs'
 import { DEFAULT_WAIT_MS, findElements, handleFound } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
+import { onCacheRestore, waitForPageViewId } from './page-view.mjs'
+
+const PAGE_VIEW_WAIT_MS = 2000
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
@@ -327,7 +330,7 @@ class LocalSearchModule extends REXClientModule {
 
     const packFound = kinds.length > 0
 
-    const payload:{[key:string]: string|boolean|string[]} = {
+    const payload:{[key:string]: string|boolean|string[]|null} = {
       url: window.location.href,
       pack_found: packFound
     }
@@ -341,13 +344,28 @@ class LocalSearchModule extends REXClientModule {
       payload.kinds = kinds
     }
 
-    console.info(variantConsoleLine(variant, applied, packFound))
+    const consoleLine = variantConsoleLine(variant, applied, packFound)
+
+    return waitForPageViewId(PAGE_VIEW_WAIT_MS)
+      .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
+      .then(() => {
+        onCacheRestore(() => {
+          const restoredMs = Date.now()
+
+          waitForPageViewId(PAGE_VIEW_WAIT_MS)
+            .then((pageViewId) => this.sendVariant(identifier, restoredMs, { ...payload, page_view_id: pageViewId, reason: 'page_view_start' }, consoleLine))
+        })
+      })
+  }
+
+  sendVariant(identifier:string, whenMs:number, payload:{[key:string]: string|boolean|string[]|null}, consoleLine:string):Promise<void> {
+    console.info(consoleLine)
 
     const persistMessage:REXPersistentEventMessage = {
       messageType: 'persistEvent',
       name: 'local-search-variant',
       source: identifier,
-      when: new DateString(new Date(nowMs)),
+      when: new DateString(new Date(whenMs)),
       payload: payload
     }
 
