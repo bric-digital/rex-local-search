@@ -25,6 +25,11 @@ const COLLAPSE_RESULTS = { 'rex-local-search-result': { operation: 'collapse' } 
 
 const NO_RESULTS_SELECTOR = '.rex-test-no-results'
 
+const NO_RESULT_TO_COPY_PAGES = [
+  { kind: 'places', name: 'variants/coffee-near-me-no-result-to-copy', query: 'coffee near me' },
+  { kind: 'business_panel', name: 'variants/seaworld-san-diego-no-result-to-copy', query: 'seaworld san diego' }
+]
+
 const SWAP_PAGES = [
   { kind: 'places', name: 'target/coffee-near-me', query: 'coffee near me' },
   { kind: 'business_panel', name: 'target/seaworld-san-diego', query: 'seaworld san diego' },
@@ -225,4 +230,23 @@ test.describe('REX Local Search swap across kinds', () => {
     expect(treated.kinds).toEqual(['business_panel'])
     expect(recorded.kinds).toEqual(['business_panel'])
   })
+
+  for (const { kind, name, query } of NO_RESULT_TO_COPY_PAGES) {
+    test(`a ${kind} page with no result to copy records not_collapsed`, async ({ page, serviceWorker }) => {
+      const record = await treatPage(page, serviceWorker, { name, query }, { swap: false }, 1)
+
+      await expect(page.locator(CARD)).toHaveCount(0)
+
+      expect(record.applied).toBe('not_collapsed')
+      expect(record.pack_found).toBe(true)
+      expect(record.kinds).toEqual([kind])
+    })
+
+    test(`a reorder variant on a ${kind} page with no result to copy records not_collapsed`, async ({ page, serviceWorker }) => {
+      const record = await treatPage(page, serviceWorker, { name, query }, { swap: true }, 1)
+
+      expect(record.applied).toBe('not_collapsed')
+      expect(record.variant).toBe('collapse_and_reorder')
+    })
+  }
 })
