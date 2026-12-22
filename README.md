@@ -2,6 +2,33 @@
 
 Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
 
+## Selectors
+
+Each site finds the local pack, the results and the other parts of the page it reads with CSS selectors it carries as defaults. A site's `selectors` replaces any of them, so a change in the search engine's markup is fixed in configuration rather than in a new extension release.
+
+```json
+"sites": {
+  "google": {
+    "selectors": {
+      "pack": "div[aria-label*=\" Location results for \"]",
+      "pack_rows": "[data-record-click-time]",
+      "results": "[data-rpos]",
+      "location_line": "[data-hveid]:has(update-location):not(:has([data-hveid] update-location)):not([role=\"contentinfo\"], [role=\"contentinfo\"] *)",
+      "navigation": "div[role=\"navigation\"]",
+      "filter_chips": "[role=\"listitem\"] > a[aria-label^=\"Add \"], [role=\"listitem\"] > a[aria-label^=\"Remove \"]",
+      "ad_markers": "[data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]",
+      "panel_name": "[data-attrid=\"title\"]",
+      "place_id": "[data-fid^=\"0x\"]",
+      "place_id_attribute": "data-fid"
+    }
+  }
+}
+```
+
+The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack. `location_line` finds the line that shows the searcher's location above the pack, and not the one in the page footer. The text before the colon in the label of the element `pack` finds, such as "Places", is the pack's kind.
+
+`navigation` finds the search engine's navigation bar; its parent gets the class `rex-local-search-navigation`. `filter_chips` finds a filter chip above the local pack; the list that holds it gets the class `rex-local-search-filters`. Manipulations can hide either one. `ad_markers` decides whether a treated element holds an ad (see Page elements). When a business panel has no Places link, the treated result links to Google Maps using the panel's name, which `panel_name` finds, and its place ID, which is the `place_id_attribute` value of the element `place_id` finds. Changing `ad_markers`, `panel_name` or `place_id` does not change the built-in `fields` and `parts` of the business panel kinds, which use the same defaults; to follow a change there, override `fields` or `parts` in the action (see Page elements).
+
 Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is. Any `<style>` element inside what is removed stays at the same place in the page, because Google keeps rules there that other parts of the page use.
 
 ## Page elements
@@ -33,7 +60,7 @@ The other parameters, with their defaults when the kind supplies none:
 - `image` (`first`, an image URL or `extension:<name>`) and `icon` (an image URL or `extension:<name>`). Default none.
 - `parts`: CSS selectors for other pieces of the same element, looked up after the element and removed with it. Default none.
 
-On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
+On Google, the `business_panel`, `business_panel_narrow` and `hotels` kinds supply every parameter but `selector`, as the next two sections list, and an action's own values replace them. The local pack is found by the site's `pack` selector and treated by the site's `manipulations`, so it needs no action; its kind is the pack's label in lowercase, such as `places`, `businesses` or `locations`, or `local_pack` when the pack has no label.
 
 `wait_ms`, default 1000, is the longest time the actions watch the page for their elements, in milliseconds from when the page is parsed or the configuration reaches it, whichever is later. An action stops waiting once its selector finds something, once the wait ends, or, once rex-page-manipulation has marked the page with `rex-page-manipulation-done`, once the page has gone 300 ms without a change. rex-page-manipulation tags elements Google adds later within 250 ms of each change, so an element added while the page is still changing is found; one added after its action stops waiting stays as it is, even within `wait_ms`. Without that marker, on a results page without the elements, the module waits the whole `wait_ms` before it adds the done marker and sends the record, so a page kept hidden until the done marker stays hidden that much longer. With variant assignment on, the module records what the page held before changing it, so it finds every element first: the local pack and the elements are treated only once each action has found its elements or `wait_ms` has ended.
 
@@ -149,7 +176,7 @@ A variant is chosen from a hash of the participant identifier and the normalized
 
 `variant_assignment.record_only` defaults to false. When it is true (with `enabled` also true), the variant is assigned and recorded exactly as above, but the page is left as it is: no `styles`, no `manipulations` and no reorder. This gives a comparison group the same record as the group that sees the variants, as long as both use the same `variants` ids and weights. An invalid `variants` list is logged as an error and nothing is recorded.
 
-The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules and the same `local_search.page_elements` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
+The comparison group's configuration also carries the same rex-page-manipulation `add_class` rules, the same `local_search.page_elements` and the same site `selectors` as the group that sees the variants, so `pack_found` and `kinds` mean the same thing in every group. The `add_class` rules only add class names, which the page does not show. Without them, a page whose only element is a panel or a hotels pack records `pack_found: false` in the comparison group and `true` in the other, and nothing is logged.
 
 ### Record
 
