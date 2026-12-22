@@ -7,6 +7,8 @@ const CARD = '.rex-local-search-collapsed'
 
 const SNIPPET = `${CARD} [data-sncf="1"]`
 
+const GOOGLE_LINK_ATTRIBUTES = ['ping', 'data-ved', 'jsname', 'jsaction']
+
 const COFFEE = { name: 'coffee-near-me', query: 'coffee near me', kind: 'places' }
 
 const PLUMBERS = { name: 'plumbers-near-me', query: 'plumbers near me', kind: 'businesses' }
@@ -112,6 +114,14 @@ test.describe('REX Local Search deck design for local packs', () => {
 
       expect(hrefs.length).toBeGreaterThan(0)
       expect(hrefs.every((href) => href === before.moreHref)).toBe(true)
+    })
+
+    test(`the card links keep none of Google's click attributes from the result it copies (${pack.name})`, async ({ page, serviceWorker }) => {
+      await treatPage(page, serviceWorker, pack)
+
+      const kept = await page.locator(`${CARD} a`).evaluateAll((links, names) => links.flatMap((link) => names.filter((name) => link.hasAttribute(name))), GOOGLE_LINK_ATTRIBUTES)
+
+      expect(kept).toEqual([])
     })
 
     test(`the card keeps no other snippet rows from the result it copies (${pack.name})`, async ({ page, serviceWorker }) => {
