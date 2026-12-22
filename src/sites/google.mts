@@ -162,7 +162,6 @@ export class GoogleLocalSite extends LocalSearchSite {
       for (const element of document.querySelectorAll('div[role="navigation"]')) {
         if (foundNavigation === false) {
           element.parentElement?.classList.add('rex-local-search-navigation')
-          element.parentElement?.setAttribute('title', 'rex-local-search-navigation')
           foundNavigation = true
         }
       }
