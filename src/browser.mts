@@ -14,17 +14,48 @@ import {
   REXLocalSearchUntreatedReason,
   REXLocalSearchConfiguration,
   REXLocalSearchSiteConfiguration,
+  REXLocalSearchSiteSelectorConfiguration,
   REXLocalSearchVariantConfiguration,
   LocalSearchSite,
   FoundElement
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
-import { DEFAULT_WAIT_MS, findElements, handleFound } from './actions.mjs'
+import { DEFAULT_WAIT_MS, findElements, handleFound, isValidSelector } from './actions.mjs'
 import { RevealState, readRevealState } from './reveal-state.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 import { onCacheRestore, waitForPageViewId } from './page-view.mjs'
 
 const PAGE_VIEW_WAIT_MS = 2000
+
+const ATTRIBUTE_NAME_KEY = 'place_id_attribute'
+
+function invalidSelectorNames(selectors:REXLocalSearchSiteSelectorConfiguration|undefined):string[] {
+  const names:string[] = []
+
+  for (const [name, selector] of Object.entries(selectors ?? {})) {
+    if (name === ATTRIBUTE_NAME_KEY) {
+      continue
+    }
+
+    if (typeof selector !== 'string' || isValidSelector(selector) === false) {
+      names.push(name)
+    }
+  }
+
+  return names.sort()
+}
+
+function withoutSelectors(selectors:REXLocalSearchSiteSelectorConfiguration, names:string[]):REXLocalSearchSiteSelectorConfiguration {
+  const kept:{[name:string]: string} = {}
+
+  for (const [name, selector] of Object.entries(selectors)) {
+    if (names.includes(name) === false) {
+      kept[name] = selector
+    }
+  }
+
+  return kept
+}
 
 export function normalizeQuery(query:string):string {
   return query.toLowerCase().trim().replace(/\s+/g, ' ')
@@ -83,6 +114,7 @@ class LocalSearchModule extends REXClientModule {
   pageParsed:Promise<number> = Promise.resolve(0)
   debug:boolean = false
   pageChanged:boolean = false
+  invalidSelectors:string[] = []
 
   sites:LocalSearchSite[] = []
 
@@ -145,6 +177,8 @@ class LocalSearchModule extends REXClientModule {
             Object.assign(config, siteConfig)
           }
 
+          this.useDefaultsForInvalidSelectors(config)
+
           site.setup(config)
 
           this.processSite(site, config)
@@ -176,6 +210,20 @@ class LocalSearchModule extends REXClientModule {
     //     }, 250)
     //   }
     // }).observe(document, {subtree: true, childList: true})
+  }
+
+  useDefaultsForInvalidSelectors(config:REXLocalSearchSiteConfiguration) {
+    const invalidNames = invalidSelectorNames(config.selectors)
+
+    if (config.selectors === undefined || invalidNames.length === 0) {
+      return
+    }
+
+    console.error(`[rex-local-search] These selectors are not valid, so their defaults are used: ${invalidNames.join(', ')}.`)
+
+    config.selectors = withoutSelectors(config.selectors, invalidNames)
+
+    this.invalidSelectors.push(...invalidNames)
   }
 
   processSite(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<void> {
@@ -411,6 +459,10 @@ class LocalSearchModule extends REXClientModule {
 
   sendPageRecord(identifier:string, payload:{[key:string]: string|number|boolean|string[]|null}, consoleLine:string):Promise<void> {
     const nowMs = Date.now()
+
+    if (this.invalidSelectors.length > 0) {
+      payload.invalid_selectors = this.invalidSelectors
+    }
 
     return waitForPageViewId(PAGE_VIEW_WAIT_MS)
       .then((pageViewId) => this.sendVariant(identifier, nowMs, { ...payload, page_view_id: pageViewId, reason: 'page_load' }, consoleLine))
