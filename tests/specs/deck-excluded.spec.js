@@ -53,6 +53,13 @@ const EXCLUDED_ELEMENTS = [
     selector: 'div[role="region"][aria-label="Ads"]'
   },
   {
+    title: 'the hotels page AI Overview stays',
+    name: 'hotels-in-new-york',
+    elementKinds: ['hotels'],
+    query: 'hotels in new york',
+    selector: AI_OVERVIEW
+  },
+  {
     title: 'a full-width panel with no sign of a business stays',
     name: 'variants/seaworld-san-diego-no-business-signs',
     elementKinds: [],
