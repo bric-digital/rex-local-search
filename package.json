@@ -36,7 +36,7 @@
         "release:tag": "node scripts/tag-release.mjs"
     },
     "dependencies": {
-        "@bric/rex-core": "github:bric-digital/rex-core#messaging-refactor",
+        "@bric/rex-core": "github:bric-digital/rex-core#ab1053c3e82bc2d930a881eb28a912003c1ee856",
         "@bric/rex-types": "github:bric-digital/rex-types#messaging-refactor",
         "check-types": "^11.2.3",
         "chrome-types": "^0.1.465",
