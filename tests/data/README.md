@@ -16,6 +16,7 @@ Each page was scrubbed before it was saved here:
 | `plumbers-near-me.html` | Local pack labelled "Businesses" |
 | `starbucks-near-me.html` | Local pack labelled "Locations" |
 | `seaworld-san-diego.html` | Full-width single-business panel at the top, and a right-column panel |
+| `salernos-pizza-oak-park.html` | Full-width panel of a restaurant, with the price before the category. Keeps Google's real text. |
 | `joes-pizza-nyc-times-square.html` | Narrow single-business panel in the right column |
 | `things-to-do-in-nyc.html` | "Top sights" and "Top experiences" panels |
 | `boston-to-cambridge-directions.html` | Directions panel |
@@ -24,10 +25,21 @@ Each page was scrubbed before it was saved here:
 
 The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-square.html`.
 
+`variants/` holds copies changed for one test each:
+
+- `joes-pizza-nyc-times-square-ad-beside-panel.html`: the sponsored tile from the right column of `seaworld-san-diego.html` added to the right column, beside the panel's container.
+- `joes-pizza-nyc-times-square-ad-inside-panel.html`: the same tile added inside the panel's container, before its first block, as Google placed it on `seaworld-san-diego.html`.
+- `joes-pizza-nyc-times-square-with-pack.html`: the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="5"`, so the page holds a narrow panel and a pack.
+- `seaworld-san-diego-no-hours.html`: the hours block removed from the right column.
+- `seaworld-san-diego-no-address-no-hours.html`: `seaworld-san-diego-no-hours.html` with the address block (`data-md="1002"`) removed too.
+- `joes-pizza-nyc-times-square-ad-absolute-link.html`: `joes-pizza-nyc-times-square-ad-beside-panel.html` with the tile's `/aclk` link written as an absolute `https://www.google.com/aclk` link.
+- `joes-pizza-nyc-times-square-ad-text-ad-marker.html`: `joes-pizza-nyc-times-square-ad-beside-panel.html` with the tile's `/aclk` link pointed at `/search` and `data-text-ad="1"` added to the tile's first content `div`, so the tile is marked only by the attribute.
+- `joes-pizza-nyc-times-square-no-business-signs.html` and `seaworld-san-diego-no-business-signs.html`: the saved pages with every `/maps/place/` link pointed at `/search`, and the `data-local-attribute` and `data-md` address and hours markers removed. The SeaWorld copy has its place IDs (`data-fid`) removed too. They stand in for a knowledge panel about something other than a business, which has a title but no Places link, address or hours.
 
 `target/` holds copies for the swap tests. In each, the result with `data-rpos="10"` has every link and the start of each `cite` pointed at `https://WWW.Example-Reviews.com/biz/1`, an example domain written in mixed case:
 
-- `coffee-near-me.html`: a copy of the page of the same name.
+- `coffee-near-me.html`, `seaworld-san-diego.html` and `joes-pizza-nyc-times-square.html`: copies of the pages of the same name.
+- `seaworld-san-diego-with-pack.html`: `target/seaworld-san-diego.html` with the "Places" pack block from `coffee-near-me.html` (the `data-hveid="CAwQBg"` block) added in the results column, before the result with `data-rpos="4"`.
 
 `late/seaworld-san-diego.html` is `seaworld-san-diego.html` with a script added that takes out the first result block and puts it back 500 ms after the page loads.
 

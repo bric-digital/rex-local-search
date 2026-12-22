@@ -80,6 +80,7 @@ export interface REXLocalSearchCollapseAction {
   items?: string,
   image?: string,
   icon?: string,
+  parts?: string[],
 }
 
 export interface FoundElement {
@@ -252,6 +253,7 @@ export class LocalSearchSite {
 export interface TextRun {
   text: string
   bold: boolean
+  node?: Node
 }
 
 export type SnippetLine = TextRun[]
@@ -264,6 +266,7 @@ export interface TreatedResult {
   link: string
   image: string|null
   icon: string|null
+  parts: HTMLElement[]
   placement: TreatedPlacement
 }
 
