@@ -2,7 +2,7 @@
 
 Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
 
-Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is.
+Collapsing takes the local pack out of the page, then removes each container of the pack that is left showing nothing but the location line. A container that still shows anything else, such as ads, stays as it is. Any `<style>` element inside what is removed stays at the same place in the page, because Google keeps rules there that other parts of the page use.
 
 ## Page elements
 

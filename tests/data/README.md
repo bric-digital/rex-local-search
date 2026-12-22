@@ -53,3 +53,11 @@ The AI Overview that follows "People also ask" is on `joes-pizza-nyc-times-squar
 The location line in each page is at ZIP code and city level (the words are made up, the ZIP code and state are kept). A page with a sponsored row inside a pack is still to come.
 - `hotels-in-new-york-zip-code-heading.html`: the hotels pack heading changed to "Hotels | 60304, Oak Park, IL", as Google printed it for a "hotels near me" search.
 - `hotels-in-new-york-two-word-label.html`: the hotels pack heading changed to "Best Hotels | New York, NY", as Google prints it for a "best hotels in" search.
+
+## Checking against a current page
+
+The pages above have no `<style>` elements, so they cannot show whether treating a page breaks Google's layout. `google-page-styles.spec.js` tests that on a small hand-built page, and also on a current hotels page when one is saved here. Without it, that test is skipped. To run it:
+
+1. In a signed-out Chrome window without the extension, search Google for `hotels in new york`. The page needs the hotels pack at the top and a "More hotels" block in the results.
+2. In DevTools, right-click the `<html>` element, choose Copy > Copy outerHTML, and save it as `tests/data/current/hotels-in-new-york.html`. Git ignores this folder.
+3. Run `npm test -- google-page-styles`.
