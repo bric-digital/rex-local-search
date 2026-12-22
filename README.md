@@ -19,8 +19,17 @@ Each site finds the local pack, the results and the other parts of the page it r
       "ad_markers": "[data-is-ad], [data-text-ad], [data-travel-ad], [role=\"region\"][aria-label=\"Ads\"], a[href*=\"/aclk?\"]",
       "panel_name": "[data-attrid=\"title\"]",
       "place_id": "[data-fid^=\"0x\"]",
-      "place_id_attribute": "data-fid"
-    }
+      "place_id_attribute": "data-fid",
+      "result_to_copy": ".rex-local-search-result:has(h3):has([data-sncf=\"1\"])",
+      "copy_title": "h3",
+      "copy_snippet": "[data-sncf=\"1\"]",
+      "copy_other_snippet_rows": "[data-sncf]:not([data-sncf=\"1\"])",
+      "copy_breadcrumb": "cite",
+      "copy_thumbnails": "img[data-csiid]",
+      "copy_buttons": "svg"
+    },
+    "removed_link_attributes": ["ping", "data-ved", "jsname", "jsaction"],
+    "icon_max_width": 48
   }
 }
 ```
@@ -28,6 +37,22 @@ Each site finds the local pack, the results and the other parts of the page it r
 The values shown are Google's defaults. `pack` finds the local pack, `pack_rows` the places inside it, and `results` the result blocks; every `results` match that is not the local pack counts as a result. When `pack` finds nothing, the `results` match that contains a "Local Results" heading is taken as the local pack. `location_line` finds the line that shows the searcher's location above the pack, and not the one in the page footer. The text before the colon in the label of the element `pack` finds, such as "Places", is the pack's kind.
 
 `navigation` finds the search engine's navigation bar; its parent gets the class `rex-local-search-navigation`. `filter_chips` finds a filter chip above the local pack; the list that holds it gets the class `rex-local-search-filters`. Manipulations can hide either one. `ad_markers` decides whether a treated element holds an ad (see Page elements). When a business panel has no Places link, the treated result links to Google Maps using the panel's name, which `panel_name` finds, and its place ID, which is the `place_id_attribute` value of the element `place_id` finds. Changing `ad_markers`, `panel_name` or `place_id` does not change the built-in `fields` and `parts` of the business panel kinds, which use the same defaults; to follow a change there, override `fields` or `parts` in the action (see Page elements).
+
+### The copied result
+
+Every treated result, for the local pack and for each `page_elements` kind, is a copy of one real result on the page, with its parts rewritten. `result_to_copy` finds that result; the first match is copied, together with its parent. When it finds nothing, no element on the page is treated and the record has `applied: not_collapsed`. The other selectors find the parts inside the copy:
+
+- `copy_title`: the title, replaced with the treated result's title.
+- `copy_snippet`: the snippet, replaced with the treated result's snippet lines.
+- `copy_other_snippet_rows`: other rows of the snippet, such as a rating or a date. Each is removed unless it holds the `copy_snippet` element.
+- `copy_breadcrumb`: the address line, replaced with `https://www.google.com` and the breadcrumb. By default the site name is found from it too: the element before the block that holds the address line.
+- `copy_site_name`: no default. When set, every match's text is replaced with the site name, and the site name is not looked for beside the address line.
+- `copy_thumbnails`: page images in the copy. They are hidden, or, when the copy has a site name block (`.notranslate`), given a grey background until the icon or image replaces them.
+- `copy_buttons`: buttons and menus in the copy, which are hidden.
+
+`result_to_copy` and the part selectors are separate values. A change to the title or snippet markup usually needs both `result_to_copy` and `copy_title` or `copy_snippet` changed.
+
+Two settings beside `selectors` are not selectors. `removed_link_attributes` lists the attributes taken off every link in the copy, so a click goes to the treated result's link and not to the result that was copied. `icon_max_width` is a width in pixels: an image in the copied result narrower than this is its site icon, and any other is its preview image. A value of the wrong type is ignored and the default is used.
 
 Every `selectors` value but `place_id_attribute` is checked before the page is touched. When one is not a valid CSS selector, the module logs its name as an error and uses the site's default for it, so the page is still treated. The record lists the names in `invalid_selectors`.
 

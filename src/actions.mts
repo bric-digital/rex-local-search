@@ -119,7 +119,7 @@ function describeElement(site:LocalSearchSite, element:HTMLElement, action:REXLo
 }
 
 function treatElement(site:LocalSearchSite, element:HTMLElement, action:REXLocalSearchCollapseAction):boolean {
-  if (hasResultToCopy() === false) {
+  if (hasResultToCopy(site.config) === false) {
     console.warn(`[rex-local-search] No result to copy, so the ${action.kind} element stays as it is.`)
 
     return false
@@ -135,7 +135,7 @@ function treatElement(site:LocalSearchSite, element:HTMLElement, action:REXLocal
 
   element.setAttribute(TREATED_ATTRIBUTE, action.kind)
 
-  writeTreatedResult(result, element, result.placement)
+  writeTreatedResult(result, element, result.placement, site.config)
 
   return true
 }
