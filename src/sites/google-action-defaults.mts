@@ -1,6 +1,6 @@
 import { REXLocalSearchCollapseAction } from '../types.mjs'
 
-const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
+export const AD_MARKERS = '[data-is-ad], [data-text-ad], [data-travel-ad], [role="region"][aria-label="Ads"], a[href*="/aclk?"]'
 
 const WITHOUT_AD = `:not(:has(${AD_MARKERS}))`
 
