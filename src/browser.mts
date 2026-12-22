@@ -18,7 +18,7 @@ import {
   FoundElement
 } from './types.mjs'
 import { GoogleLocalSite } from './sites/google.mjs'
-import { DEFAULT_WAIT_MS, findElements, handleFound, runActions } from './actions.mjs'
+import { DEFAULT_WAIT_MS, findElements, handleFound } from './actions.mjs'
 import { assignVariant, validVariants } from './variant-assignment.mjs'
 
 export function normalizeQuery(query:string):string {
@@ -62,9 +62,20 @@ function foundKinds(site:LocalSearchSite, found:FoundElement[]):string[] {
   return kinded.map((entry) => entry.kind)
 }
 
+function whenPageParsed():Promise<number> {
+  if (document.readyState !== 'loading') {
+    return Promise.resolve(Date.now())
+  }
+
+  return new Promise((resolve) => {
+    document.addEventListener('DOMContentLoaded', () => resolve(Date.now()), { once: true })
+  })
+}
+
 class LocalSearchModule extends REXClientModule {
   configuration?:REXLocalSearchConfiguration
   configurationArrivedMs:number = 0
+  pageParsed:Promise<number> = Promise.resolve(0)
   debug:boolean = false
 
   sites:LocalSearchSite[] = []
@@ -80,6 +91,8 @@ class LocalSearchModule extends REXClientModule {
   }
 
   setup() {
+    this.pageParsed = whenPageParsed()
+
     for (const site of this.sites) {
       site.preparePage()
     }
@@ -161,8 +174,7 @@ class LocalSearchModule extends REXClientModule {
     const assignment = config.variant_assignment
 
     if (assignment === undefined || assignment.enabled !== true || site.onLocalSite() === false) {
-      return site.detectElements(config)
-        .then(() => this.runPageActions(site, true))
+      return this.treatPageElements(site, config)
         .then(() => {
           this.markDone()
         })
@@ -179,8 +191,7 @@ class LocalSearchModule extends REXClientModule {
     if (validVariants(assignment.variants) === false) {
       console.error('[rex-local-search] variant_assignment.variants is not valid. Using the site manipulations.')
 
-      return site.detectElements(config)
-        .then(() => this.runPageActions(site, true))
+      return this.treatPageElements(site, config)
         .then(() => {
           this.markDone()
         })
@@ -190,7 +201,7 @@ class LocalSearchModule extends REXClientModule {
 
     return this.fetchIdentifier().then((identifier) => {
       return this.chooseVariant(identifier, variants).then((variant) => {
-        return site.detectPack().then(() => this.findPageElements(site)).then((found) => {
+        return this.findPageElements(site).then((found) => site.detectPack().then(() => found)).then((found) => {
           const kinds = foundKinds(site, found)
 
           if (assignment.record_only === true) {
@@ -221,20 +232,18 @@ class LocalSearchModule extends REXClientModule {
     })
   }
 
-  remainingWaitMs():number {
+  remainingWaitMs(pageParsedMs:number):number {
     const waitMs = this.configuration?.wait_ms ?? DEFAULT_WAIT_MS
 
-    return this.configurationArrivedMs + waitMs - Date.now()
+    const waitStartMs = Math.max(this.configurationArrivedMs, pageParsedMs)
+
+    return waitStartMs + waitMs - Date.now()
   }
 
-  runPageActions(site:LocalSearchSite, change:boolean):Promise<HTMLElement[]> {
-    if (this.configuration === undefined || site.onLocalSite() === false) {
-      return Promise.resolve([])
-    }
-
-    const rules = this.configuration.page_elements ?? []
-
-    return runActions(site, rules, this.remainingWaitMs(), change)
+  treatPageElements(site:LocalSearchSite, config:REXLocalSearchSiteConfiguration):Promise<HTMLElement[]> {
+    return this.findPageElements(site).then((found) => {
+      return site.detectElements(config).then(() => handleFound(site, found, true))
+    })
   }
 
   findPageElements(site:LocalSearchSite):Promise<FoundElement[]> {
@@ -244,7 +253,7 @@ class LocalSearchModule extends REXClientModule {
 
     const rules = this.configuration.page_elements ?? []
 
-    return findElements(site, rules, this.remainingWaitMs())
+    return this.pageParsed.then((pageParsedMs) => findElements(site, rules, this.remainingWaitMs(pageParsedMs)))
   }
 
   markDone() {
