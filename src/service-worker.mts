@@ -45,6 +45,13 @@ class LocalSearchModule extends REXServiceWorkerModule {
               copy_buttons: 'CSS selector string. Finds buttons and menus inside the copied result, which are hidden. Google default: svg.'
             },
             removed_link_attributes: 'Array of attribute name strings. Taken off every link in the copied result. Google default: ping, data-ved, jsname, jsaction.',
+            web_results: {
+              hosts: 'Array of host name strings, compared case-insensitively. The hosts whose pages can be web results pages. Google default: www.google.com, google.com.',
+              path: 'String. The path of a web results page. Google default: /search.',
+              excluded_parameters: 'Array of parameter name strings. A page with any of them is not a web results page. Google default: tbm.',
+              filter_parameter: 'String. The parameter that names the results filter. Google default: udm.',
+              filter_values: 'Array of strings. A page whose filter parameter is absent or one of these is a web results page. Google default: 14 (the Web filter).'
+            },
             icon_max_width: 'Number of pixels greater than 0. An image in the copied result narrower than this is its site icon; any other is its preview image. Google default: 48.',
             manipulations: {
               '<css class>': {

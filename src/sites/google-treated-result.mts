@@ -1,4 +1,4 @@
-import { REXLocalSearchSiteConfiguration, SnippetLine, TreatedPlacement, TreatedResult } from '../types.mjs'
+import { REXLocalSearchSiteConfiguration, SnippetLine, TreatedPlacement, TreatedResult, isListOfStrings } from '../types.mjs'
 import { runsText } from '../templates.mjs'
 
 const DEFAULT_ICON_MAX_WIDTH = 48
@@ -36,10 +36,6 @@ interface CopiedResultSettings {
   siteName: string|undefined
   removedLinkAttributes: string[]
   iconMaxWidth: number
-}
-
-function isListOfStrings(value:unknown):value is string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
 function isWidth(value:unknown):value is number {
