@@ -42,6 +42,58 @@ const PLACE_PREVIEW_PATTERN = /^results\.(\d+)\.preview$/
 
 const IMAGE_URL_PATTERN = /^(?:https?:|data:image\/)/
 
+function hostMatches(host:string, targetWebsites:string[]):boolean {
+  const lowerHost = host.toLowerCase()
+
+  for (const targetWebsite of targetWebsites) {
+    const lowerTarget = targetWebsite.toLowerCase()
+
+    if (lowerHost === lowerTarget || lowerHost.endsWith('.' + lowerTarget)) {
+      return true
+    }
+  }
+
+  return false
+}
+
+function linkHost(result:HTMLElement):string|null {
+  const href = result.querySelector('a[href]')?.getAttribute('href')
+
+  if (href === undefined || href === null) {
+    return null
+  }
+
+  try {
+    return new URL(href, window.location.href).hostname
+  } catch {
+    return null
+  }
+}
+
+function citedHost(cite:HTMLElement):string|null {
+  const address = (cite.textContent ?? '').split('›')[0].trim().split(' ')[0]
+
+  if (address === '') {
+    return null
+  }
+
+  try {
+    return new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`).hostname
+  } catch {
+    return null
+  }
+}
+
+function resultHost(result:HTMLElement):string|null {
+  const cite = result.querySelector('cite')
+
+  if (cite === null) {
+    return linkHost(result)
+  }
+
+  return citedHost(cite)
+}
+
 export class GoogleLocalSite extends LocalSearchSite {
   name():string {
     return 'Google'
@@ -270,6 +322,26 @@ export class GoogleLocalSite extends LocalSearchSite {
     }
 
     super.collapseElement(element, manipulation)
+  }
+
+  findTargetResult(targetWebsites:string[]):HTMLElement|null {
+    for (const result of document.querySelectorAll<HTMLElement>('.rex-local-search-result')) {
+      if (result.closest('.rex-local-search-collapsed') !== null) {
+        continue
+      }
+
+      if (result.closest('.rex-local-search-widget') !== null) {
+        continue
+      }
+
+      const host = resultHost(result)
+
+      if (host !== null && hostMatches(host, targetWebsites) === true) {
+        return result
+      }
+    }
+
+    return null
   }
 
   fillTemplate(template:string, localPack:HTMLElement):string {
