@@ -1,3 +1,4 @@
+import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -187,6 +188,38 @@ test.describe('REX Local Search', () => {
     await expect(description).toHaveText(/^Configured calzone: 1\. Sponsored Pizza Co\./)
     await expect(description).not.toContainText('Example Pizzeria')
   })
+
+  // Google's ad menu for a sponsored place, a button and a hidden dialog with a
+  // heading of its own, sits inside the place's heading or just before it.
+  const AD_MENU = '<span><div aria-label="Why this ad?" role="button"></div><g-dialog><div aria-label="My Ad Center" role="dialog"><span role="heading">My Ad Center</span></div></g-dialog></span>'
+
+  const AD_MENU_LAYOUTS = {
+    'inside its heading': `<div role="heading"><span>Sponsored Pizza Co</span>${AD_MENU}</div>`,
+    'before its heading': `${AD_MENU}<div role="heading">Sponsored Pizza Co</div>`,
+    'before its heading, in a row Google makes a button': `<div role="button">${AD_MENU}<div role="heading">Sponsored Pizza Co</div></div>`
+  }
+
+  for (const [layout, sponsoredRow] of Object.entries(AD_MENU_LAYOUTS)) {
+    test(`Collapse names a sponsored place by its own heading, with the ad menu ${layout}.`, async ({ page, serviceWorker }) => {
+      await setCollapseSettings(serviceWorker, { descriptions: '{{placelist:1}}' })
+      await waitForConfiguration(serviceWorker)
+
+      const html = fs.readFileSync(path.join(staticDir, 'google-results-full-width-local-pack.html'), 'utf8')
+      const body = html.replace('<div role="heading">Sponsored Pizza Co</div>', sponsoredRow)
+
+      expect(body).not.toBe(html)
+
+      await page.route('https://www.google.com/search?**', (route) => route.fulfill({ body, contentType: 'text/html; charset=utf-8' }))
+      await page.goto('https://www.google.com/search?q=pizza')
+
+      await expect(page.locator('img[alt="Map"]')).toBeHidden({ timeout: 15000 })
+
+      const description = page.locator('#rso > :first-child [data-sncf="1"]')
+
+      await expect(description).toHaveText(/^1\. Sponsored Pizza Co\./)
+      await expect(description).not.toContainText('My Ad Center')
+    })
+  }
 
   test('Collapse uses the first configured icon source that exists.', async ({ page, serviceWorker }) => {
     await setCollapseSettings(serviceWorker, { icon: `extension:not-built-in|${CONFIGURED_ICON}` })

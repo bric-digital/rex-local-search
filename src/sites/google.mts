@@ -98,6 +98,30 @@ const HEADING_LABEL_PATTERN = /^\S+[\s|:·-]*/
 
 const ZIP_CODE_PATTERN = /\b\d{5}(?:-\d{4})?\b/g
 
+// The hidden dialog of Google's ad menu for a sponsored place has a heading of its own, and sits inside the place's heading or just before it. Only the dialog: a whole place row is often inside a button.
+const AD_DIALOG_SELECTOR = 'g-dialog, [role="dialog"]'
+
+function inAdDialog(element:Element, row:HTMLElement):boolean {
+  const dialog = element.closest(AD_DIALOG_SELECTOR)
+
+  return dialog !== null && row.contains(dialog)
+}
+
+// The name of the place a pack row lists: its first heading outside an ad dialog, without the text of an ad dialog inside it.
+function placeName(row:HTMLElement):string|null {
+  const heading = [...row.querySelectorAll('[role="heading"]')].find((candidate) => inAdDialog(candidate, row) === false)
+
+  if (heading === undefined) {
+    return null
+  }
+
+  const name = heading.cloneNode(true) as HTMLElement
+
+  name.querySelectorAll(AD_DIALOG_SELECTOR).forEach((dialog) => dialog.remove())
+
+  return name.textContent?.trim() ?? ''
+}
+
 // "60304, Oak Park, IL" and "Oak Park, IL 60304" both become "Oak Park, IL".
 function withoutZipCodes(location:string):string {
   return location.split(',')
@@ -549,7 +573,7 @@ export class GoogleLocalSite extends LocalSearchSite {
   }
 
   moreLink(pack:HTMLElement):string {
-    const placeNames = this.placeRows(pack).map((row) => row.querySelector('[role="heading"]')?.textContent?.trim() ?? '')
+    const placeNames = this.placeRows(pack).map((row) => placeName(row) ?? '')
 
     for (const link of pack.querySelectorAll('a[href]')) {
       const href = link.getAttribute('href') ?? ''
@@ -691,7 +715,7 @@ export class GoogleLocalSite extends LocalSearchSite {
 
   parsePlace(row:HTMLElement):LocalPlace|null {
     const lines = this.rowLines(row)
-    const name = row.querySelector('[role="heading"]')?.textContent?.trim() ?? lines[0]
+    const name = placeName(row) ?? lines[0]
 
     if (name === undefined || name === '') {
       return null
