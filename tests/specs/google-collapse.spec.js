@@ -191,7 +191,8 @@ test.describe('REX Local Search', () => {
 
   // Google's ad menu for a sponsored place, a button and a hidden dialog with a
   // heading of its own, sits inside the place's heading or just before it.
-  const AD_MENU = '<span><div aria-label="Why this ad?" role="button"></div><g-dialog><div aria-label="My Ad Center" role="dialog"><span role="heading">My Ad Center</span></div></g-dialog></span>'
+  // google-ad-menu.html is the menu as Google served it on a results page.
+  const AD_MENU = `<span>${fs.readFileSync(path.join(staticDir, 'google-ad-menu.html'), 'utf8').trim()}</span>`
 
   const AD_MENU_LAYOUTS = {
     'inside its heading': `<div role="heading"><span>Sponsored Pizza Co</span>${AD_MENU}</div>`,
